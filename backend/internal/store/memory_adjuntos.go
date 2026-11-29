@@ -71,7 +71,11 @@ func (m *MemoryStore) ReservarAdjunto(_ context.Context, a *AdjuntoAsignacion) (
 			usados[v.Cupo] = true
 		}
 	}
-	for cupo := 1; cupo <= 10; cupo++ {
+	limite := 10
+	if origen == "asignacion" {
+		limite = m.tiposTrabajo[t.TipoID].Reglas().AdjuntosMaximos
+	}
+	for cupo := 1; cupo <= limite; cupo++ {
 		if usados[cupo] {
 			continue
 		}

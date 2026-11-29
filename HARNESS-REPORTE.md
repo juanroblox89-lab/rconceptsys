@@ -1,5 +1,40 @@
 # HARNESS-REPORTE
 
+## RIA HERRAMIENTAS
+
+**Base:** `desde-cero`, `2d2d64743aaa589bc129e7b0c2dcddde16ab5d48`. Cambios locales, sin commit, push ni despliegue. Se leyó [el brief](BRIEF-RIA-HERRAMIENTAS.md) y, antes de editar, los archivos `loop.go`, `decide.go`, `stream.go` y `robust.go` del agente de Globe. Se adoptó el patrón de decisión, llamada, resultado `role: tool` y cierre acotado, sin copiar su código de dominio.
+
+| Parte | Qué cambió | Archivos principales |
+|---|---|---|
+| Lecturas | Registro por rol; clientes sin tildes ni espacios, ficha/publicaciones, trabajos filtrados por plazo/estado/archivo/asignado/cliente, detalle e historial, equipo, tipos, estadísticas y factura abierta propia. Proyecciones breves, sin IDs de DB ni correos para miembros. | [Registro](backend/internal/httpapi/ria_herramientas.go), [contexto privado](backend/internal/httpapi/ria.go), [clientes](backend/internal/httpapi/ria_clientes.go), [filtros de store](backend/internal/store/store.go), [memoria](backend/internal/store/memory.go), [Supabase](backend/internal/supa/store.go). |
+| Escrituras | Crear/editar tarea, crear/anotar cliente, comentar/anotar tarea, marcar hecha y archivar. Resuelve día y hora en Bogotá. Reusa reglas de HTTP, notificaciones, historial y Drive. Marcar hecha exige que el asignado indique WhatsApp o un enlace válido de Drive, y minutos reales si corresponde. No incluye borrar, cancelar tareas, pagar ni administrar roles/miembros. | [Herramientas de escritura](backend/internal/httpapi/ria_escrituras.go), [servicios de alta/entrega](backend/internal/httpapi/handlers.go), [edición](backend/internal/httpapi/flujo.go), [validación de guion](backend/internal/httpapi/guion.go), [archivo](backend/internal/store/diciembre.go). |
+| Confirmación persistente | `accion_pendiente` entrega resumen y vigencia de 15 min. GET recupera tarjetas recientes; POST confirma/cancela por dueño. Reclamo atómico, revalidación y resultado idempotente. La respuesta corta y su enlace se generan desde el resultado, sin otra inferencia. | [Endpoints](backend/internal/httpapi/ria_acciones.go), [memoria](backend/internal/store/ria_acciones.go), [adaptador](backend/internal/supa/ria_acciones.go), [033](supabase/migrations/033_ria_acciones.sql), [orden](supabase/ORDEN.md), [lista de vaciado](supabase/reinicio-diciembre.sql). |
+| Proveedor y grupo | Particle 1 por 9router con esfuerzo bajo; ensamblaje de llamadas fragmentadas desde SSE, como máximo 5 rondas / 65 s y cupo por ronda. No salen razonamiento ni preámbulos de llamadas. Reloj Bogotá y datos delimitados como no confiables. NVIDIA intenta tools y, si las rechaza, reintenta sin ellas e informa. El grupo solo admite clientes activos, tipos y campos básicos de tareas propias, conserva `textoRIAGrupo`. | [Proveedor](backend/internal/httpapi/ria_modelo.go), [bucle](backend/internal/httpapi/ria_bucle.go), [grupo](backend/internal/httpapi/ria_grupo.go), [referencia NVIDIA y configuración](docs/ria/configuracion-nvidia.md). |
+| UI y ayuda | Progreso discreto con SVG; tarjeta con teclado, carga, cancelación, error y enlace. El comentario se ve en el historial. Se añadieron las cuatro frases del brief. | [RIA privada](<app/(app)/ria/page.tsx>), [chat del equipo](<app/(app)/page.tsx>), [tarjeta](components/RIAAccion.tsx), [CSS](components/RIAAccion.module.css), [cliente SSE](lib/ria.ts), [historial](components/RoadmapHistorial.tsx), [ayuda](backend/internal/httpapi/ria_ayuda.go), [guía](docs/ria/herramientas.md). |
+| Mapa y pruebas | Flujos, consultas y tabla validados. Pruebas con proveedor SSE falso, memoria, componentes y QA aislado. | [Flujos](docs/arquitectura/flujos.json), [mapa](docs/arquitectura/mapa.html), [pruebas Go](backend/internal/httpapi/ria_herramientas_test.go), [pruebas UI](lib/__tests__/ria-accion.test.tsx), [pruebas SSE](lib/__tests__/ria-publica.test.ts), [QA visual](scripts/qa-ria-herramientas.mjs), [QA SQL](scripts/qa-ria-acciones-sql.mjs). |
+
+### Verificaciones
+
+| Comando / prueba | Resultado |
+|---|---|
+| `npm run mapa` | OK: 133 endpoints, 32 tablas y referencias válidas. [Salida](qa-ria-herramientas/mapa.log) |
+| `npm run typecheck` | OK, sin errores. [Salida](qa-ria-herramientas/typecheck.log) |
+| `npm run lint` | OK, sin avisos. [Salida](qa-ria-herramientas/lint.log) |
+| `npm test` | 46 aprobadas, 0 fallidas, 0 omitidas. [Salida](qa-ria-herramientas/test.log) |
+| `cd backend && go vet ./... && go test -count=1 ./...` | OK: `httpapi`, `store` y `supa`. [Vet](qa-ria-herramientas/go-vet.log) · [Go tests](qa-ria-herramientas/go-test.log) |
+| Next build aislado | OK con `next build --webpack`. Turbopack no acepta la junction de la copia de QA hacia las dependencias del repo. No se cambió la configuración de build del proyecto. [Salida](qa-ria-herramientas/build.log) |
+| SQL 033, PostgreSQL embebido | Dos aplicaciones consecutivas; acceso por dueño, denegación a `anon` y escritura/RPC solo backend, reclamo único, vencimiento, notas conservadas e historial intacto. [Salida](qa-ria-herramientas/sql.log) |
+| UI headless | 18 capturas, 375×812 y 1280×800 en claro, oscuro y Glass. Los seis recorridos pasaron teclado, carga, error/reintento, recarga, enlace y cancelación. Sin desborde. [Índice](capturas-ria-herramientas/INDICE.md) · [Mediciones](capturas-ria-herramientas/mediciones.json) · [Salida](qa-ria-herramientas/visual.log) |
+
+### ESTADO PARA RETOMAR
+
+1. Elías: revisar la rama y aplicar [033_ria_acciones.sql](supabase/migrations/033_ria_acciones.sql) **después de 032 y antes del nuevo backend**. La migración es idempotente; no se ejecutó en Supabase real. No ejecutar el [reinicio de diciembre](supabase/reinicio-diciembre.sql) como si fuera una migración.
+2. En un entorno aislado autorizado, probar una consulta sintética contra Particle 1/9router y NVIDIA, más una confirmación vía PostgREST. NVIDIA documenta tools en el modelo predeterminado; soporte y degradación se probaron con proveedor falso. No se leyeron ni usaron credenciales reales ni se consultaron proveedores autenticados, Drive o datos de producción.
+3. Si el proceso se interrumpe después del reclamo y antes de persistir el resultado, la acción puede quedar `ejecutando`. Está hecho para no duplicar cambios ante un resultado incierto: abre el recurso y verifica antes de solicitar otro cambio. Las tarjetas recientes se recuperan durante su ventana de vigencia. Una nota nueva no sobrescribe las anteriores si se alcanza el límite existente de la ficha.
+4. QA usó un solo servidor temporal de Next a la vez, oculto (PIDs `6284`, `8`, `6968`), y Edge headless. Todos cerrados; puerto `3387` sin escucha. El SQL embebido y los dobles de prueba no dependen de Supabase. Los artefactos de QA quedan para revisión local.
+
+---
+
 ## AJUSTES SAMUEL DIC
 
 **Base:** `desde-cero`, `6a378e36e6cfeec34c4e40bbffcfdc0764c142f1`. Cambios locales, sin commit, push, despliegue, secretos ni datos de producción. Se leyó el [brief](BRIEF-AJUSTES-SAMUEL-DIC.md) del repositorio.

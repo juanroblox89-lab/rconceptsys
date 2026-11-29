@@ -1,3 +1,17 @@
+# Informe · RIA con herramientas
+
+**Implementado y verificado en local** en `desde-cero`, sin commit, push ni despliegue.
+
+- RIA consulta datos actuales según el rol. En privado prepara cambios; solo los aplica después de que confirmes la tarjeta. Esta vence en 15 minutos y una confirmación repetida no crea una segunda tarea.
+- El chat del equipo queda en solo lectura: clientes activos, tipos de trabajo y resumen de tus propias tareas. El reloj de RIA usa Bogotá.
+- Mapa, TypeScript, lint, **46 pruebas frontend**, `go vet` y `go test` pasaron. La [migración 033](supabase/migrations/033_ria_acciones.sql) pasó dos veces en PostgreSQL embebido. Las [18 capturas](capturas-ria-herramientas/INDICE.md) cubren consulta, confirmación y resultado en 375 y 1280 px, en claro, oscuro y Glass. No quedaron servidores de QA abiertos.
+
+**Antes de publicar:** Elías debe aplicar [033](supabase/migrations/033_ria_acciones.sql) después de 032 y validar el recorrido con proveedores reales y PostgREST en un entorno autorizado. Las pruebas de IA fueron con SSE simulado; NVIDIA [documenta soporte de herramientas](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/apireference), pero no se probó con credenciales reales. No se tocaron datos de producción.
+
+[Reporte técnico y estado para retomar](HARNESS-REPORTE.md#ria-herramientas) · [Guía de herramientas](docs/ria/herramientas.md)
+
+---
+
 # Informe · Ajustes Samuel DIC
 
 Los nueve puntos quedan implementados en `desde-cero`, sin commit, push ni despliegue. No se modificaron datos reales ni se ejecutaron los scripts de reinicio.

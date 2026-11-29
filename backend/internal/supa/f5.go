@@ -2,6 +2,7 @@ package supa
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -473,7 +474,7 @@ func (s *SupabaseStore) GuardarAdjuntoChat(ctx context.Context, autorID, tipo, n
 		return nil, fmt.Errorf("%w: tipo de adjunto no válido", store.ErrValidation)
 	}
 
-	objectPath := fmt.Sprintf("%s/%d-%s", autorID, time.Now().UnixNano(), sanitizarNombre(nombre))
+	objectPath := fmt.Sprintf("%s/%s-%s", autorID, rand.Text(), sanitizarNombre(nombre))
 	if err := s.client.UploadStorage(ctx, "chat", objectPath, datos, mime); err != nil {
 		return nil, err
 	}

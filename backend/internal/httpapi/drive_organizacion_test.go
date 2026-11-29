@@ -25,7 +25,7 @@ func TestF8PermisosClienteEquipoYDrive(t *testing.T) {
 		"POST /api/admin/clientes/1/drive", "PATCH /api/admin/equipo", "POST /api/admin/equipo/enlaces",
 		"PATCH /api/admin/equipo/enlaces/1", "DELETE /api/admin/equipo/enlaces/1",
 		"GET /api/admin/drive", "POST /api/admin/drive/conectar", "POST /api/admin/drive/desconectar",
-		"POST /api/admin/drive/organizar", "POST /api/admin/drive/migrar-carpetas", "GET /api/admin/drive/picker-token",
+		"POST /api/admin/drive/migrar-carpetas", "GET /api/admin/drive/picker-token",
 		"GET /api/admin/drive/archivos", "POST /api/admin/tareas/1/drive-carpeta", "PATCH /api/admin/tareas/1",
 	} {
 		t.Run(ruta, func(t *testing.T) {
@@ -83,8 +83,9 @@ func TestF8DriveOrganizacionPickerYMigracion(t *testing.T) {
 	if err := s.GuardarConexionDrive(ctx, &store.ConexionDrive{CarpetaRaizID: "raiz_real", CarpetaClientesID: "raiz_real", RefreshToken: "secreto-de-prueba"}); err != nil {
 		t.Fatal(err)
 	}
-	var posts, patches int
+	var posts, patches, peticiones int
 	api.F5.HTTP = &http.Client{Transport: transporteDrivePruebas(func(r *http.Request) (*http.Response, error) {
+		peticiones++
 		send := func(code int, v any) (*http.Response, error) {
 			b, _ := json.Marshal(v)
 			return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(string(b))), Header: make(http.Header)}, nil
@@ -198,18 +199,16 @@ func TestF8DriveOrganizacionPickerYMigracion(t *testing.T) {
 		t.Fatal("estructura incorrecta")
 	}
 	n := posts
-	request("POST", "/api/admin/drive/organizar", nil, 200)
-	if posts != n {
-		t.Fatal("duplicó carpetas al organizar")
-	}
+	request("POST", "/api/admin/drive/organizar", nil, 404)
 	var c store.Cliente
+	antes := peticiones
 	decode(request("POST", "/api/admin/clientes", map[string]string{"nombre": "Estudio d'Ávila"}, 201), &c)
-	if c.DriveURL == nil || c.DriveCarpetaID == nil || *c.DriveCarpetaID != "cliente_real" || c.MaterialCarpetaID != nil || c.ProductoCarpetaID != nil || posts != 0 {
-		t.Fatal("cliente sin carpetas")
+	if c.DriveCarpetaID != nil || peticiones != antes {
+		t.Fatal("el alta llamó a Drive")
 	}
-	request("POST", "/api/admin/drive/organizar", nil, 200)
-	if posts != 0 || patches != 0 {
-		t.Fatal("organizar no debe escribir en Drive cuando la carpeta existe")
+	decode(request("POST", fmt.Sprintf("/api/admin/clientes/%d/drive", c.ID), map[string]string{"carpeta_id": "cliente_real"}, 200), &c)
+	if c.DriveCarpetaID == nil || *c.DriveCarpetaID != "cliente_real" || posts != 0 {
+		t.Fatal("no vinculó la existente")
 	}
 	decode(request("GET", "/api/admin/drive", nil, 200), &estado)
 	if estado["carpeta_raiz_nombre"] != "Rohlfing concept" {
@@ -217,8 +216,8 @@ func TestF8DriveOrganizacionPickerYMigracion(t *testing.T) {
 	}
 	var nueva store.Cliente
 	decode(request("POST", "/api/admin/clientes", map[string]string{"nombre": "Cliente sin carpeta"}, 201), &nueva)
-	if posts != 1 || nueva.DriveCarpetaID == nil || nueva.MaterialCarpetaID != nil || nueva.ProductoCarpetaID != nil || folders[*nueva.DriveCarpetaID].Parents[0] != "raiz_real" {
-		t.Fatal("solo se debe crear la carpeta directa del cliente")
+	if posts != 0 || nueva.DriveCarpetaID != nil {
+		t.Fatal("el alta creó una carpeta")
 	}
 	if folders[*c.DriveCarpetaID].Parents[0] != conexion.CarpetaClientesID {
 		t.Fatal("padre del cliente")
@@ -247,21 +246,11 @@ func TestF8DriveOrganizacionPickerYMigracion(t *testing.T) {
 		decode(request("POST", "/api/admin/tareas", map[string]any{"tipo_id": 1, "cliente_id": cliente, "asignado_a": obrero, "forzar": true, "titulo": "Corte demo", "descripcion": "Corte\npara revisión", "fecha_limite": "2026-12-05"}, 201), &tarea)
 		return tarea
 	}
-	tarea := altaTarea(c.ID)
-	if tarea.DriveCarpetaID == nil {
-		t.Fatal("tarea sin carpeta")
-	}
-	f := folders[*tarea.DriveCarpetaID]
-	if f.Parents[0] != *c.DriveCarpetaID || !strings.HasSuffix(f.Name, " · Corte para revisión") || !strings.HasPrefix(f.Name, "2026-12-05 ") {
-		t.Fatalf("nombre o padre: %+v", f)
-	}
-	sinCliente := altaTarea(nil)
-	if sinCliente.DriveCarpetaID == nil || folders[*sinCliente.DriveCarpetaID].Parents[0] != conexion.CarpetaRaizID {
-		t.Fatal("tarea sin cliente fuera de la raíz")
-	}
-	repetir := altaTarea(c.ID)
-	if repetir.DriveCarpetaID == nil || *repetir.DriveCarpetaID == *tarea.DriveCarpetaID {
-		t.Fatal("dos trabajos compartieron la carpeta")
+	antes = peticiones
+	for _, cliente := range []any{c.ID, nil, c.ID} {
+		if tarea := altaTarea(cliente); tarea.DriveCarpetaID != nil || peticiones != antes {
+			t.Fatal("asignar llamó a Drive")
+		}
 	}
 	legado, err := s.CrearTarea(ctx, &store.Tarea{Titulo: "Rodaje anterior", TipoID: 1, ClienteID: &c.ID, AsignadoA: obrero, CreadoPor: admin})
 	if err != nil {

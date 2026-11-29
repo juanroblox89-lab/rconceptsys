@@ -73,6 +73,10 @@ func (m *MemoryStore) EliminarCliente(_ context.Context, id int, nombre string) 
 	return nil
 }
 
+func PuedeArchivarTarea(estado EstadoTarea, admin bool) bool {
+	return estado == EstadoTareaAceptada || estado == EstadoTareaHecha || (admin && estado == EstadoTareaCancelada)
+}
+
 func (m *MemoryStore) ArchivarTarea(_ context.Context, id int64, actor string, archivar bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -84,7 +88,7 @@ func (m *MemoryStore) ArchivarTarea(_ context.Context, id int64, actor string, a
 	if t == nil || (!p.EsAdmin && t.AsignadoA != actor) {
 		return ErrNotFound
 	}
-	if t.Estado != EstadoTareaAceptada && t.Estado != EstadoTareaHecha && !(p.EsAdmin && t.Estado == EstadoTareaCancelada) {
+	if !PuedeArchivarTarea(t.Estado, p.EsAdmin) {
 		return ErrConflict
 	}
 	destino := &t.ArchivadoAsignadoEn
@@ -111,11 +115,15 @@ func (m *MemoryStore) GuardarPublicaciones(_ context.Context, id int64, actor st
 	if t == nil || (!p.EsAdmin && t.AsignadoA != actor) {
 		return nil, ErrNotFound
 	}
-	if (t.Estado != EstadoTareaHecha && t.Estado != EstadoTareaAceptada) || !TipoVideo(m.tiposTrabajo[t.TipoID]) {
+	if (t.Estado != EstadoTareaHecha && t.Estado != EstadoTareaAceptada) || !m.tiposTrabajo[t.TipoID].Reglas().PermiteEnlacesPublicacion {
 		return nil, ErrConflict
 	}
 	if e := m.entregasTareas[id]; !p.EsAdmin && len(e) > 0 && e[len(e)-1].PerfilID != actor {
 		return nil, ErrForbidden
+	}
+	reglas := m.tiposTrabajo[t.TipoID].Reglas()
+	if (reglas.ModoEntrega == ModoEnlace && len(enlaces) != 1) || (reglas.ModoEntrega == ModoDriveYEnlace && len(enlaces) == 0) {
+		return nil, ErrValidation
 	}
 	t.Publicaciones = append([]Publicacion{}, enlaces...)
 	return append([]Publicacion{}, t.Publicaciones...), nil

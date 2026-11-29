@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ProgresoHerramientaRIA } from "@/components/RIAAccion";
 import { ArrowDown, Info, Reply, Send, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { procesarLote } from "@/lib/lotes-subida";
 import type { ChatAdjunto, ChatMensaje, CitaChat, Perfil, SolicitudRIAPublica } from "@/lib/types";
 import { agruparMensajes, citaVisible, accionesConservacion } from "@/lib/chat-utils";
 import { Avatar } from "@/components/ui/Avatar";
@@ -33,6 +35,8 @@ interface Pendiente {
   estado: "subiendo" | "listo" | "error";
   adjunto?: ChatAdjunto;
   urlDrive?: string;
+  avance?: number;
+  error?: string;
 }
 
 import { normalizarUrlEnlace } from "@/lib/drive-equipo";
@@ -64,9 +68,11 @@ export default function ChatPage() {
   const router = useRouter();
   const { mostrarAviso } = useAviso();
   const [mensajes, setMensajes] = useState<ChatMensaje[]>([]);
+  const [tareaChat, setTareaChat] = useState<number>();
   const [destinoMensaje, setDestinoMensaje] = useState(0);
   const [riaPendiente, setRiaPendiente] = useState<SolicitudRIAPublica | null>(null);
   const [riaActiva, setRiaActiva] = useState(false);
+  const [herramientaRIA, setHerramientaRIA] = useState("");
   const [riaError, setRiaError] = useState<string | null>(null);
   const [ayudaComandos, setAyudaComandos] = useState(false);
   const [avisoRIA, setAvisoRIA] = useState<string | null>(null);
@@ -114,7 +120,10 @@ export default function ChatPage() {
 
   useEffect(() => {
     const destino = () => {
-      destinoRef.current = Number(new URLSearchParams(location.search).get("mensaje")) || 0;
+      const filtro = new URLSearchParams(location.search);
+      destinoRef.current = Number(filtro.get("mensaje")) || 0;
+      const tarea = Number(filtro.get("trabajo"));
+      setTareaChat(Number.isSafeInteger(tarea) && tarea > 0 ? tarea : undefined);
       setDestinoMensaje(destinoRef.current);
     };
     destino(); window.addEventListener("hashchange", destino);
@@ -259,21 +268,25 @@ export default function ChatPage() {
     } catch (err) {
       const mensaje = err instanceof Error ? err.message : "No se pudo subir el archivo.";
       setErrorAdjunto(mensaje);
-      setPendientes((prev) => prev.map((p) => (p.id === clave ? { ...p, estado: "error" } : p)));
+      setPendientes((prev) => prev.map((p) => (p.id === clave ? { ...p, estado: "error", error: mensaje } : p)));
     }
   };
 
   const agregarArchivos = (archivos: ArchivoNuevo[]) => {
     setErrorAdjunto(null);
-    for (const { archivo, duracionSeg } of archivos) {
-      const clave = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setPendientes((prev) => [...prev, { id: clave, nombre: archivo.name, estado: "subiendo" }]);
-      void subirAdjunto(clave, api.postChatAdjunto(archivo, duracionSeg));
-    }
+    const disponibles = Math.max(0, 10 - pendientes.length);
+    const lote = archivos.slice(0, disponibles).map(a => ({ ...a, id: crypto.randomUUID() }));
+    if (archivos.length > disponibles) setErrorAdjunto("Puedes adjuntar hasta 10 archivos por mensaje.");
+    setPendientes(prev => [...prev, ...lote.map(a => ({ id: a.id, nombre: a.archivo.name, estado: "subiendo" as const, avance: 0 }))]);
+    void procesarLote(lote, ({ id, archivo, duracionSeg }) => subirAdjunto(id, api.postChatAdjunto(archivo, duracionSeg, avance => {
+      setPendientes(prev => prev.map(p => p.id === id ? { ...p, avance } : p));
+    })));
+
   };
 
   const agregarDrive = (nombre: string, url: string) => {
     setErrorAdjunto(null);
+    if (pendientes.length >= 10) { setErrorAdjunto("Puedes adjuntar hasta 10 archivos por mensaje."); return; }
     const claveUrl = normalizarUrlEnlace(url);
     const yaExiste = pendientes.some(
       (p) =>
@@ -303,6 +316,7 @@ export default function ChatPage() {
     const c = new AbortController();
     riaControl.current = c;
     setRiaActiva(true);
+    setHerramientaRIA("");
     setRiaError(null);
     setAvisoRIA(null);
     setRiaPendiente(solicitud);
@@ -312,7 +326,7 @@ export default function ChatPage() {
     try {
       const fin = await transmitirRIAPublica(solicitud, yo.id, (consulta) => {
         if (!c.signal.aborted) agregarMensajeRIA(consulta);
-      }, c.signal);
+      }, c.signal, setHerramientaRIA);
       if (!c.signal.aborted) {
         agregarMensajeRIA(fin);
         guardarSolicitudRIAPublica(almacenamientoRIA(), yo.id, null);
@@ -399,7 +413,7 @@ export default function ChatPage() {
     setErrorAdjunto(null);
 
     try {
-      const creado = await api.postChat(texto, listos.map((a) => a.id), respuesta?.id);
+      const creado = await api.postChat(texto, listos.map((a) => a.id), respuesta?.id, tareaChat);
       setMensajes((prev) =>
         [...prev.filter((m) => m.id !== tempID && m.id !== creado.id), creado].sort((a,b) => a.id-b.id),
       );
@@ -444,7 +458,7 @@ export default function ChatPage() {
       prev.map((m) => (m.id === id ? { ...m, enviando: true, error: false } : m)),
     );
     try {
-      const creado = await api.postChat(texto, (adjuntos ?? []).map((a) => a.id), respuestaId);
+      const creado = await api.postChat(texto, (adjuntos ?? []).map((a) => a.id), respuestaId, tareaChat);
       setMensajes((prev) =>
         [...prev.filter((m) => m.id !== id && m.id !== creado.id), creado].sort((a,b) => a.id-b.id),
       );
@@ -768,7 +782,7 @@ export default function ChatPage() {
             </p>
           )}
 
-          {riaActiva ? (
+          {riaActiva && herramientaRIA ? <ProgresoHerramientaRIA texto={herramientaRIA} /> : riaActiva ? (
             <p className={styles.riaAviso} role="status">RIA está preparando una respuesta para el equipo…</p>
           ) : riaPendiente && (
             <div className={styles.riaAviso}>
@@ -798,6 +812,7 @@ export default function ChatPage() {
             <ul>{comandosEquipo.map(c => <li key={c.nombre}><code>{c.ejemplo}</code><span>{c.descripcion}</span></li>)}</ul>
           </section>}
           <form ref={compositorRef} className={styles.composer} data-rc-compositor onSubmit={enviarMensaje}>
+              {tareaChat && <div role="status">Este mensaje del chat de equipo estará vinculado al trabajo #{tareaChat}. <button type="button" onClick={() => setTareaChat(undefined)}>Quitar vínculo</button></div>}
              {comandos.menu}
             <MenuAdjuntos
               onArchivos={agregarArchivos}
@@ -821,8 +836,10 @@ export default function ChatPage() {
                       title={p.nombre}
                     >
                       <span className={adjuntosStyles.pendienteNombre}>{p.nombre}</span>
-                      {p.estado === "subiendo" && <span className={adjuntosStyles.pendienteEstado}>subiendo…</span>}
-                      {p.estado === "error" && <span className={adjuntosStyles.pendienteEstado}>error</span>}
+                      {p.estado === "subiendo" && (p.avance !== undefined
+                        ? <progress className={adjuntosStyles.progresoChat} aria-label={`Subida de ${p.nombre}`} max={100} value={p.avance} />
+                        : <span className={adjuntosStyles.pendienteEstado}>Guardando…</span>)}
+                      {p.estado === "error" && <span className={adjuntosStyles.pendienteEstado} title={p.error}>No se subió</span>}
                       <button
                         type="button"
                         className={adjuntosStyles.pendienteQuitar}

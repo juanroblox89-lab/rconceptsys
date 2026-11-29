@@ -699,15 +699,16 @@ func (m *MemoryStore) CrearTipoTrabajo(ctx context.Context, t *TipoTrabajo) (*Ti
 	}
 
 	nuevo := &TipoTrabajo{
-		ID:       id,
-		Clave:    clave,
-		Nombre:   strings.TrimSpace(t.Nombre),
-		RolID:    t.RolID,
-		Precio:   t.Precio,
-		Unidad:   unidad,
-		Activo:   t.Activo,
-		Orden:    t.Orden,
-		CreadoEn: time.Now(),
+		Especificaciones: t.Especificaciones,
+		ID:               id,
+		Clave:            clave,
+		Nombre:           strings.TrimSpace(t.Nombre),
+		RolID:            t.RolID,
+		Precio:           t.Precio,
+		Unidad:           unidad,
+		Activo:           t.Activo,
+		Orden:            t.Orden,
+		CreadoEn:         time.Now(),
 	}
 	m.tiposTrabajo[id] = nuevo
 	return m.clonarTipoTrabajoLocked(nuevo), nil
@@ -728,6 +729,9 @@ func (m *MemoryStore) ActualizarTipoTrabajo(ctx context.Context, id int, campos 
 		} else {
 			return nil, ErrValidation
 		}
+	}
+	if spec, ok := campos["especificaciones"].(EspecificacionesTrabajo); ok {
+		t.Especificaciones = &spec
 	}
 	if v, exists := campos["unidad"]; exists {
 		if s, ok := v.(string); ok {
@@ -1172,7 +1176,7 @@ func (m *MemoryStore) CrearTarea(ctx context.Context, t *Tarea) (*Tarea, error) 
 	if t.DriveReferencias != nil {
 		nueva.DriveReferencias = append([]ReferenciaDriveTrabajo{}, t.DriveReferencias...)
 	}
-	if nueva.HoraLimite == "" {
+	if nueva.HoraLimite == "" && m.tiposTrabajo[nueva.TipoID].Reglas().RequiereHoraLimite {
 		nueva.HoraLimite = HoraLimitePredeterminada
 	}
 	m.tareas[id] = nueva
@@ -1211,6 +1215,15 @@ func (m *MemoryStore) ListarTareas(ctx context.Context, filtro FiltroTareas) ([]
 		}
 		if filtro.ClienteID != nil {
 			if t.ClienteID == nil || *t.ClienteID != *filtro.ClienteID {
+				continue
+			}
+		}
+		if (filtro.TituloExacto != "" && t.Titulo != filtro.TituloExacto) || (filtro.DesdeLimite != "" && (t.FechaLimite == nil || *t.FechaLimite < filtro.DesdeLimite)) || (filtro.HastaLimite != "" && (t.FechaLimite == nil || *t.FechaLimite > filtro.HastaLimite)) {
+			continue
+		}
+		if filtro.VencidaAntesDe != nil {
+			plazo := t.PlazoEntrega()
+			if plazo == nil || !plazo.Before(*filtro.VencidaAntesDe) || (t.Estado != EstadoTareaPendiente && t.Estado != EstadoTareaRechazada) {
 				continue
 			}
 		}
@@ -1270,7 +1283,11 @@ func (m *MemoryStore) EntregarTarea(ctx context.Context, id int64, asignadoID st
 	}
 
 	tipo := m.tiposTrabajo[t.TipoID]
-	if entrada.Publicaciones != nil && !TipoVideo(tipo) {
+	reglas := tipo.Reglas()
+	if (reglas.ModoEntrega == ModoEnlace && (len(entrada.Publicaciones) != 1 || entrada.Metodo != "" || entrada.EnlaceMedios != nil || len(entrada.EntregaDrive) > 0)) || (reglas.ModoEntrega == ModoDriveYEnlace && len(entrada.Publicaciones) == 0) || (reglas.RequiereEntregaDrive && (entrada.Metodo == "whatsapp" || (entrada.EnlaceMedios == nil && len(entrada.EntregaDrive) == 0))) {
+		return nil, ErrValidation
+	}
+	if entrada.Publicaciones != nil && !reglas.PermiteEnlacesPublicacion {
 		return nil, ErrValidation
 	}
 	if tipo != nil && tipo.Unidad == "minuto" {
@@ -1849,7 +1866,14 @@ func (m *MemoryStore) hidratarFacturaLocked(f *Factura) *Factura {
 	}
 
 	var lineas []*Tarea
-	var total int64 = 0
+	var total int64
+	for _, anterior := range f.Lineas {
+		linea := *anterior
+		lineas = append(lineas, &linea)
+		if linea.PrecioCongelado != nil {
+			total += *linea.PrecioCongelado
+		}
+	}
 	for _, t := range m.tareas {
 		if t.FacturaID != nil && *t.FacturaID == f.ID && t.Estado == EstadoTareaAceptada {
 			linea := m.clonarTareaLocked(t)

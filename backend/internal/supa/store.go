@@ -49,6 +49,7 @@ type dbPerfilRol struct {
 }
 
 type dbChatMensaje struct {
+	TareaID      *int64    `json:"tarea_id"`
 	RespuestaAID *int64    `json:"respuesta_a_id"`
 	EsRIA        bool      `json:"es_ria"`
 	ID           int64     `json:"id"`
@@ -83,16 +84,17 @@ type dbCliente struct {
 }
 
 type dbTipoTrabajo struct {
-	ID       int    `json:"id"`
-	Clave    string `json:"clave"`
-	Nombre   string `json:"nombre"`
-	RolID    *int   `json:"rol_id"`
-	Precio   int    `json:"precio"`
-	Unidad   string `json:"unidad"`
-	Activo   bool   `json:"activo"`
-	Orden    int    `json:"orden"`
-	CreadoEn string `json:"creado_en"`
-	Rol      *dbRol `json:"roles"`
+	Especificaciones *store.EspecificacionesTrabajo `json:"especificaciones"`
+	ID               int                            `json:"id"`
+	Clave            string                         `json:"clave"`
+	Nombre           string                         `json:"nombre"`
+	RolID            *int                           `json:"rol_id"`
+	Precio           int                            `json:"precio"`
+	Unidad           string                         `json:"unidad"`
+	Activo           bool                           `json:"activo"`
+	Orden            int                            `json:"orden"`
+	CreadoEn         string                         `json:"creado_en"`
+	Rol              *dbRol                         `json:"roles"`
 }
 
 type dbTarea struct {
@@ -140,13 +142,14 @@ type dbTarea struct {
 }
 
 type dbFactura struct {
-	ID        int64     `json:"id"`
-	PerfilID  string    `json:"perfil_id"`
-	Estado    string    `json:"estado"`
-	CreadaEn  string    `json:"creada_en"`
-	PagadaEn  *string   `json:"pagada_en"`
-	PagadaPor *string   `json:"pagada_por"`
-	Perfil    *dbPerfil `json:"perfiles"`
+	LineasArchivadas []*store.Tarea `json:"lineas_archivadas"`
+	ID               int64          `json:"id"`
+	PerfilID         string         `json:"perfil_id"`
+	Estado           string         `json:"estado"`
+	CreadaEn         string         `json:"creada_en"`
+	PagadaEn         *string        `json:"pagada_en"`
+	PagadaPor        *string        `json:"pagada_por"`
+	Perfil           *dbPerfil      `json:"perfiles"`
 }
 
 func convertirPerfil(dp *dbPerfil, roles []store.Rol) *store.Perfil {
@@ -359,6 +362,7 @@ func (s *SupabaseStore) convertirChatMensaje(ctx context.Context, item *dbChatMe
 		autorID = store.AutorChatRIA
 	}
 	return &store.ChatMensaje{
+		TareaID:      item.TareaID,
 		RespuestaAID: item.RespuestaAID,
 		EsRIA:        item.EsRIA,
 		ID:           item.ID,
@@ -785,15 +789,16 @@ func convertirTipoTrabajo(dt *dbTipoTrabajo) *store.TipoTrabajo {
 		unidad = "trabajo"
 	}
 	res := &store.TipoTrabajo{
-		ID:       dt.ID,
-		Clave:    dt.Clave,
-		Nombre:   dt.Nombre,
-		RolID:    dt.RolID,
-		Precio:   dt.Precio,
-		Unidad:   unidad,
-		Activo:   dt.Activo,
-		Orden:    dt.Orden,
-		CreadoEn: t,
+		Especificaciones: dt.Especificaciones,
+		ID:               dt.ID,
+		Clave:            dt.Clave,
+		Nombre:           dt.Nombre,
+		RolID:            dt.RolID,
+		Precio:           dt.Precio,
+		Unidad:           unidad,
+		Activo:           dt.Activo,
+		Orden:            dt.Orden,
+		CreadoEn:         t,
 	}
 	if dt.Rol != nil {
 		res.Rol = &store.Rol{
@@ -936,13 +941,14 @@ func (s *SupabaseStore) CrearTipoTrabajo(ctx context.Context, t *store.TipoTraba
 		unidad = t.Unidad
 	}
 	payload := map[string]any{
-		"clave":  strings.ToLower(strings.TrimSpace(t.Clave)),
-		"nombre": strings.TrimSpace(t.Nombre),
-		"rol_id": t.RolID,
-		"precio": t.Precio,
-		"unidad": unidad,
-		"activo": t.Activo,
-		"orden":  t.Orden,
+		"clave":            strings.ToLower(strings.TrimSpace(t.Clave)),
+		"nombre":           strings.TrimSpace(t.Nombre),
+		"rol_id":           t.RolID,
+		"precio":           t.Precio,
+		"especificaciones": t.Reglas(),
+		"unidad":           unidad,
+		"activo":           t.Activo,
+		"orden":            t.Orden,
 	}
 	var rows []dbTipoTrabajo
 	q := url.Values{}
@@ -993,6 +999,8 @@ func (s *SupabaseStore) CrearTarea(ctx context.Context, t *store.Tarea) (*store.
 	}
 	if t.HoraLimite != "" {
 		payload["hora_limite"] = t.HoraLimite
+	} else if t.Tipo != nil && !t.Tipo.Reglas().RequiereHoraLimite {
+		payload["hora_limite"] = nil
 	}
 	var rows []dbTarea
 	q := url.Values{}
@@ -1050,6 +1058,24 @@ func (s *SupabaseStore) ListarTareas(ctx context.Context, filtro store.FiltroTar
 	}
 	if filtro.ClienteID != nil {
 		q.Set("cliente_id", fmt.Sprintf("eq.%d", *filtro.ClienteID))
+	}
+	if filtro.TituloExacto != "" {
+		q.Set("titulo", "eq."+filtro.TituloExacto)
+	}
+	if filtro.DesdeLimite != "" {
+		q.Add("fecha_limite", "gte."+filtro.DesdeLimite)
+	}
+	if filtro.HastaLimite != "" {
+		q.Add("fecha_limite", "lte."+filtro.HastaLimite)
+	}
+	if filtro.VencidaAntesDe != nil {
+		if filtro.Estado != nil && *filtro.Estado != store.EstadoTareaPendiente && *filtro.Estado != store.EstadoTareaRechazada {
+			return []*store.Tarea{}, nil
+		}
+		if filtro.Estado == nil {
+			q.Set("estado", "in.(pendiente,rechazada)")
+		}
+		q.Set("entrega_limite_en", "lt."+filtro.VencidaAntesDe.UTC().Format(time.RFC3339Nano))
 	}
 	q.Set("order", "creada_en.desc,id.desc")
 	if filtro.Limite > 0 {
@@ -1236,6 +1262,9 @@ func (s *SupabaseStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID
 	payload := map[string]any{"estado": store.EstadoTareaPendiente, "resuelta_por": adminID, "motivo_reapertura": strings.TrimSpace(motivo)}
 	if len(plazo) == 2 {
 		payload["fecha_limite"], payload["hora_limite"] = plazo[0], plazo[1]
+		if plazo[1] == "" {
+			payload["hora_limite"] = nil
+		}
 	}
 	var rows []dbTarea
 	if err := s.client.REST(ctx, "PATCH", "tareas", q, payload, "return=representation", &rows); err != nil {
@@ -1558,7 +1587,12 @@ func (s *SupabaseStore) cargarLineasFactura(ctx context.Context, f *store.Factur
 		return err
 	}
 	var total int64 = 0
-	lineas := make([]*store.Tarea, len(rows))
+	lineas := make([]*store.Tarea, len(rows), len(rows)+len(f.Lineas))
+	for _, linea := range f.Lineas {
+		if linea != nil && linea.PrecioCongelado != nil {
+			total += *linea.PrecioCongelado
+		}
+	}
 	for i := range rows {
 		t := convertirTarea(&rows[i])
 		t.Guion = "" // Las instrucciones del pedido no son un dato de facturación.
@@ -1567,7 +1601,7 @@ func (s *SupabaseStore) cargarLineasFactura(ctx context.Context, f *store.Factur
 			total += *t.PrecioCongelado
 		}
 	}
-	f.Lineas = lineas
+	f.Lineas = append(lineas, f.Lineas...)
 	f.Total = total
 	return nil
 }
@@ -1588,6 +1622,7 @@ func (s *SupabaseStore) ObtenerFacturaAbierta(ctx context.Context, perfilID stri
 
 	creadaEn, _ := time.Parse(time.RFC3339, rows[0].CreadaEn)
 	f := &store.Factura{
+		Lineas:    rows[0].LineasArchivadas,
 		ID:        rows[0].ID,
 		PerfilID:  rows[0].PerfilID,
 		Estado:    store.EstadoFactura(rows[0].Estado),
@@ -1644,6 +1679,7 @@ func (s *SupabaseStore) ObtenerFacturaPorID(ctx context.Context, id int64) (*sto
 	}
 	creadaEn, _ := time.Parse(time.RFC3339, rows[0].CreadaEn)
 	f := &store.Factura{
+		Lineas:    rows[0].LineasArchivadas,
 		ID:        rows[0].ID,
 		PerfilID:  rows[0].PerfilID,
 		Estado:    store.EstadoFactura(rows[0].Estado),
@@ -1719,6 +1755,7 @@ func (s *SupabaseStore) MarcarFacturaPagada(ctx context.Context, id int64, admin
 	}
 	creadaEn, _ := time.Parse(time.RFC3339, rows[0].CreadaEn)
 	res := &store.Factura{
+		Lineas:    rows[0].LineasArchivadas,
 		ID:        rows[0].ID,
 		PerfilID:  rows[0].PerfilID,
 		Estado:    store.EstadoFactura(rows[0].Estado),

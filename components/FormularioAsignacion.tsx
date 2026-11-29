@@ -1,8 +1,11 @@
 "use client";
 
+import { opcionCliente, opcionPersona } from "@/lib/avatar-identidad";
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
 import { Casilla } from "@/components/ui/Casilla";
 import { HORA_PREDETERMINADA } from "@/lib/fecha-entrega";
-import { CampoFecha, CampoHora } from "@/components/ui/CamposEspeciales";
+import { RelojEsfera } from "@/components/RelojEsfera";
+import { CampoFecha } from "@/components/ui/CamposEspeciales";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { api } from "@/lib/api";
@@ -37,7 +40,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
   const [tipo, setTipo] = useState(String(tarea?.tipo_id ?? ""));
   const [pieza, setPieza] = useState("");
   const [fecha, setFecha] = useState(tarea?.fecha_limite ?? "");
-  const [hora, setHora] = useState(tarea?.hora_limite || HORA_PREDETERMINADA);
+  const [hora, setHora] = useState(tarea ? tarea.hora_limite ?? "" : HORA_PREDETERMINADA);
   const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? tarea?.titulo ?? "");
   const [guion, setGuion] = useState(tarea?.guion ?? "");
   const [guionAbierto, setGuionAbierto] = useState(() => Boolean(normalizarGuion(tarea?.guion)));
@@ -65,7 +68,9 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
   const vigenteRef = useRef(true);
   const trabajoActual = trabajoGuardado ?? tarea;
   const trabajoCreado = !tarea ? trabajoGuardado : undefined;
-  const cambioGuion = cambiosDeGuion(guion, trabajoActual?.guion);
+  const tipoActivo = catalogo?.tipos.find(t => String(t.id) === tipo) ?? trabajoActual?.tipo;
+  const reglas = reglasTrabajo(tipoActivo);
+  const cambioGuion = cambiosDeGuion(reglas.permite_guion ? guion : "", trabajoActual?.guion);
 
   useLayoutEffect(() => {
     if (!campoGuion.current || CSS.supports("field-sizing", "content")) return;
@@ -87,7 +92,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
   const baseSucio = Boolean(catalogo) && (trabajoActual
     ? persona !== trabajoActual.asignado_a ||
       tipo !== String(trabajoActual.tipo_id) ||
-      fecha !== (trabajoActual.fecha_limite ?? "") || hora !== (trabajoActual.hora_limite || HORA_PREDETERMINADA) ||
+      fecha !== (trabajoActual.fecha_limite ?? "") || hora !== (trabajoActual.hora_limite ?? "") ||
       descripcion.trim() !== (trabajoActual.descripcion ?? trabajoActual.titulo).trim() ||
       cambioGuion.guion !== undefined ||
       forzar ||
@@ -194,7 +199,8 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
         setNombre("");
         return;
       }
-      if (errorGuion) {
+      if (reglas.permite_guion && (errorGuion || (reglas.requiere_guion && !normalizarGuion(guion)))) {
+        setError(errorGuion || "Agrega el guion para este tipo de trabajo.");
         setGuionAbierto(true);
         requestAnimationFrame(() => campoGuion.current?.focus());
         return;
@@ -205,6 +211,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
         setError("Escribe las especificaciones con al menos tres letras o números.");
         return;
       }
+      if (guardados + locales.length > reglas.adjuntos_maximos && locales.length) { setError(`Este tipo admite hasta ${reglas.adjuntos_maximos} adjuntos.`); return; }
       const datos = { asignado_a: persona, tipo_id: Number(tipo), fecha_limite: fecha, hora_limite: hora, descripcion: texto, ...cambioGuion };
       const esCreacion = !trabajoActual;
       let actual: Tarea;
@@ -214,7 +221,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
           ...(referenciasEditadas ? { drive_referencias: referencias } : {}),
           ...(trabajoActual.asignado_a !== asignado_a ? { asignado_a } : {}),
           ...(trabajoActual.tipo_id !== tipo_id ? { tipo_id } : {}),
-           ...((trabajoActual.hora_limite || HORA_PREDETERMINADA) !== hora_limite ? { hora_limite } : {}),
+           ...((trabajoActual.hora_limite ?? "") !== hora_limite ? { hora_limite } : {}),
           ...((trabajoActual.fecha_limite ?? "") !== fecha_limite ? { fecha_limite } : {}),
           ...((trabajoActual.descripcion ?? trabajoActual.titulo).trim() !== descripcion ? { descripcion } : {}),
           ...cambioGuion,
@@ -230,8 +237,11 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
       setReferenciasEditadas(false);
       setForzar(false);
       let fallos = 0;
-      for (const a of locales) {
-        const ajustar = (campos: Partial<AdjuntoLocal>) => setLocales(lista => lista.map(v => v.id === a.id ? { ...v, ...campos } : v));
+      let siguiente = 0;
+      async function subirPendientes() {
+        while (siguiente < locales.length) {
+          const a = locales[siguiente++];
+          const ajustar = (campos: Partial<AdjuntoLocal>) => setLocales(lista => lista.map(v => v.id === a.id ? { ...v, ...campos } : v));
         ajustar({ avance: 0, error: undefined });
         try {
           await subirAdjunto(actual.id, a, avance => ajustar({ avance }), esCreacion ? { inicial: true } : undefined);
@@ -240,7 +250,9 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
           fallos++;
           ajustar({ error: e instanceof Error ? e.message : "No se pudo subir este archivo." });
         }
+        }
       }
+      await Promise.all([subirPendientes(), subirPendientes()]);
       setVersionAdjuntos(v => v + 1);
       if (fallos) { setError("El trabajo quedó guardado. Reintenta los archivos pendientes o quítalos."); return; }
       setLocales([]);
@@ -259,32 +271,29 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
         <p className={styles.ayuda}>Tu asignación no se perderá.</p>
       </> : <>
         {trabajoActual ? <p className={styles.ayuda}>Cliente: {clienteActual?.nombre ?? "Sin cliente"}</p> : <>
-          <Campo como="select" etiqueta="Cliente" value={cliente} onChange={(e) => elegirCliente(catalogo.clientes.find(c => String(c.id) === e.target.value))}>
-            <option value="">Sin cliente</option>
-            {catalogo.clientes.filter((c) => c.activo).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </Campo>
+          <Campo como="select" etiqueta="Cliente" value={cliente} disabled={ocupado} onChange={e => elegirCliente(catalogo.clientes.find(c => String(c.id) === e.target.value))}
+            opciones={[{ valor: "", etiqueta: "Sin cliente" }, ...catalogo.clientes.filter(c => c.activo).map(opcionCliente)]} />
           <div><Boton variante="fantasma" onClick={() => { setError(""); setAlta(true); }}>Crear cliente</Boton></div>
         </>}
-        <Campo como="select" etiqueta="Persona" required value={persona} onChange={(e) => { setPersona(e.target.value); setForzar(false); }}>
-          <option value="">Selecciona a una persona</option>
-          {tarea && !catalogo.personas.some(p => p.id === tarea.asignado_a) && <option value={tarea.asignado_a}>{tarea.asignado?.nombre ?? "Asignación anterior"}</option>}
-          {catalogo.personas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-        </Campo>
-        <Campo como="select" etiqueta="Tipo de trabajo" required value={tipo} onChange={(e) => { setTipo(e.target.value); setForzar(false); }}>
+        <Campo como="select" etiqueta="Persona" required value={persona} disabled={ocupado} onChange={e => { setPersona(e.target.value); setForzar(false); }}
+           opciones={[{ valor: "", etiqueta: "Selecciona a una persona" },
+             ...(tarea && !catalogo.personas.some(p => p.id === tarea.asignado_a) ? [opcionPersona({id: tarea.asignado_a, nombre: tarea.asignado?.nombre ?? "Asignación anterior", foto_path: tarea.asignado?.foto_path})] : []),
+             ...catalogo.personas.map(opcionPersona)]} />
+         <Campo como="select" etiqueta="Tipo de trabajo" required value={tipo} onChange={(e) => { setTipo(e.target.value); setForzar(false); setHora(reglasTrabajo(catalogo.tipos.find(t => String(t.id) === e.target.value)).hora_limite_defecto); }}>
           <option value="">Selecciona un tipo</option>
           {catalogo.tipos.filter((t) => t.activo || t.id === tarea?.tipo_id).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
         </Campo>
                  <div className={styles.camposPlazo}>
            <CampoFecha etiqueta="Fecha de entrega" requerido={!tarea || !!tarea.fecha_limite} valor={fecha} onCambio={setFecha} />
-           <CampoHora etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={v => setHora(v || HORA_PREDETERMINADA)} disabled={ocupado} />
+           <RelojEsfera etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={setHora} permiteVacio={!reglas.requiere_hora_limite} disabled={ocupado} />
          </div>
         <SelectorCarpetaTrabajo key={cliente} clienteId={clienteActual?.id} valor={referencias} onChange={cambiarReferencias} deshabilitado={ocupado} />
         <Campo como="textarea" filas={5} etiqueta="Especificaciones" placeholder="En este video, coge los medios de..." required maxLength={1000} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-        <div className={styles.guionEditor}>
+        {reglas.permite_guion && <div className={styles.guionEditor}>
           <Boton variante="secundario" tamano="sm" className={styles.guionAccion} aria-expanded={guionAbierto}
             aria-controls={`${guionId}-editor`} onClick={() => setGuionAbierto(!guionAbierto)}>
             {guionAbierto ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-            {guionAbierto ? "Ocultar guion" : guion ? "Mostrar guion" : "Agregar guion (opcional)"}
+            {guionAbierto ? "Ocultar guion" : guion ? "Mostrar guion" : (reglas.requiere_guion ? "Agregar guion (obligatorio)" : "Agregar guion (opcional)")}
           </Boton>
           <div id={`${guionId}-editor`} hidden={!guionAbierto}>
             {guionAbierto && <>
@@ -297,8 +306,8 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
               </p>
             </>}
           </div>
-        </div>
-        <EditorAdjuntos locales={locales} cambiar={setLocales} quitar={a => void quitarLocal(a)} cantidad={guardados + locales.length} bloqueado={ocupado} onGrabando={setGrabando} />
+        </div>}
+        {(reglas.adjuntos_maximos > 0 || locales.length > 0) && <EditorAdjuntos maximo={reglas.adjuntos_maximos} locales={locales} cambiar={setLocales} quitar={a => void quitarLocal(a)} cantidad={guardados + locales.length} bloqueado={ocupado} onGrabando={setGrabando} />}
         {trabajoActual && <AdjuntosGuardados key={`${trabajoActual.id}-${versionAdjuntos}`} tarea={trabajoActual.id} editable bloqueado={ocupado || grabando} cantidad={setGuardados} />}
         {!trabajoActual && catalogo.piezas.some((p) => String(p.cliente_id) === cliente) && <Campo como="select" etiqueta="Pieza (opcional)" value={pieza} onChange={(e) => setPieza(e.target.value)}>
           <option value="">Sin pieza</option>

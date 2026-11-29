@@ -1,5 +1,6 @@
 "use client";
 
+import { EditarEspecificaciones } from "@/components/EditarEspecificaciones";
 import { CabeceraPagina } from "@/components/ui/CabeceraPagina";
 import { CampoFecha, CampoCOP } from "@/components/ui/CamposEspeciales";
 import { Selector, opcionesSelector } from "@/components/ui/Selector";
@@ -109,6 +110,7 @@ function GestionAdmin() {
   // Estados locales - Trabajos
   const [preciosEditados, setPreciosEditados] = useState<Record<number, number>>({});
   const guardandoPrecio = useRef(new Set<number>());
+  const [tipoEspecificaciones, setTipoEspecificaciones] = useState<TipoTrabajo | null>(null);
   const [modalNuevoTrabajo, setModalNuevoTrabajo] = useState(false);
   const [nuevoTrabClave, setNuevoTrabClave] = useState("");
   const [nuevoTrabNombre, setNuevoTrabNombre] = useState("");
@@ -618,6 +620,7 @@ function GestionAdmin() {
                           >
                             Guardar
                           </Boton>
+                          <Boton variante="secundario" tamano="sm" onClick={() => setTipoEspecificaciones(t)}>Especificaciones</Boton>
                         </td>
                       </TablaFila>
                     ))}
@@ -675,6 +678,7 @@ function GestionAdmin() {
                         >
                           Guardar
                         </Boton>
+                          <Boton variante="secundario" tamano="sm" onClick={() => setTipoEspecificaciones(t)}>Especificaciones</Boton>
                       </div>
                     </div>
                   </article>
@@ -1366,6 +1370,7 @@ function GestionAdmin() {
         </Modal>
       )}
 
+      {tipoEspecificaciones && <EditarEspecificaciones key={tipoEspecificaciones.id} tipo={tipoEspecificaciones} cerrar={() => setTipoEspecificaciones(null)} onGuardado={t => setTrabajos(lista => lista.map(x => x.id === t.id ? t : x))} />}
       {modalNuevoTrabajo && (
         <Modal
           abierto={true}

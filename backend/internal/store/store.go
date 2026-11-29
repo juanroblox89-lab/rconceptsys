@@ -48,6 +48,7 @@ type Perfil struct {
 }
 
 type ChatMensaje struct {
+	TareaID      *int64         `json:"tarea_id,omitempty"`
 	EsRIA        bool           `json:"es_ria,omitempty"`
 	ID           int64          `json:"id"`
 	AutorID      string         `json:"autor_id"`
@@ -73,16 +74,17 @@ type FiltroMiembros struct {
 // Modelos F2 y F3: Tipos de trabajo, Clientes, Tareas, Facturas y Estadísticas
 
 type TipoTrabajo struct {
-	ID       int       `json:"id"`
-	Clave    string    `json:"clave"`
-	Nombre   string    `json:"nombre"`
-	RolID    *int      `json:"rol_id"`
-	Rol      *Rol      `json:"rol,omitempty"`
-	Precio   int       `json:"precio"` // Pesos colombianos enteros
-	Unidad   string    `json:"unidad"` // "trabajo" o "minuto"
-	Activo   bool      `json:"activo"`
-	Orden    int       `json:"orden"`
-	CreadoEn time.Time `json:"creado_en"`
+	Especificaciones *EspecificacionesTrabajo `json:"especificaciones,omitempty"`
+	ID               int                      `json:"id"`
+	Clave            string                   `json:"clave"`
+	Nombre           string                   `json:"nombre"`
+	RolID            *int                     `json:"rol_id"`
+	Rol              *Rol                     `json:"rol,omitempty"`
+	Precio           int                      `json:"precio"` // Pesos colombianos enteros
+	Unidad           string                   `json:"unidad"` // "trabajo" o "minuto"
+	Activo           bool                     `json:"activo"`
+	Orden            int                      `json:"orden"`
+	CreadoEn         time.Time                `json:"creado_en"`
 }
 
 // ReferenciaDrive es un archivo o carpeta de Drive elegido con Google Picker como material de referencia.
@@ -314,6 +316,10 @@ type ResumenFacturasPersona struct {
 }
 
 type FiltroTareas struct {
+	DesdeLimite       string
+	HastaLimite       string
+	VencidaAntesDe    *time.Time
+	TituloExacto      string
 	SoloArchivadas    bool
 	ArchivoPersonal   bool
 	IncluirArchivadas bool
@@ -464,7 +470,7 @@ type Store interface {
 	// Chat
 	ListarMensajesChat(ctx context.Context, antesID int64, despuesID int64, limite int) ([]*ChatMensaje, error)
 	CrearMensajeChat(ctx context.Context, autorID string, cuerpo string) (*ChatMensaje, error)
-	EnviarChat(ctx context.Context, autorID, cuerpo string, respuesta *int64, adjuntos []int64) (*ChatMensaje, error)
+	EnviarChat(ctx context.Context, autorID, cuerpo string, respuesta *int64, adjuntos []int64, tarea ...int64) (*ChatMensaje, error)
 	ObtenerMensajeChatPorID(ctx context.Context, id int64, incluirBorrado bool) (*ChatMensaje, error)
 	EditarMensajeChat(ctx context.Context, id int64, autorID string, cuerpo string) (*ChatMensaje, error)
 	EliminarMensajeChat(ctx context.Context, id int64, actorID string, esAdmin bool) error
@@ -511,6 +517,8 @@ type Store interface {
 	AceptarTarea(ctx context.Context, id int64, adminID string, cantidad *int) (*Tarea, error)
 	EliminarCliente(ctx context.Context, id int, nombre string) error
 	ArchivarTarea(ctx context.Context, id int64, actor string, archivar bool) error
+	BorrarTrabajosArchivados(ctx context.Context, actor string, ids []int64) (pendienteStorage bool, err error)
+	LimpiarStorageArchivados(ctx context.Context) error
 	GuardarPublicaciones(ctx context.Context, id int64, actor string, enlaces []Publicacion) ([]Publicacion, error)
 	PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string, plazo ...string) (*Tarea, error)
 	RechazarTarea(ctx context.Context, id int64, adminID string, motivo string) (*Tarea, error)

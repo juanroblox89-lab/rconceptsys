@@ -74,6 +74,8 @@ func formatoAsignacion(nombre, tipo string) (formatoAdjunto, bool) {
 		f = formatoAdjunto{"audio", "audio/mpeg", 25 * mibAdjunto}
 	case ".wav":
 		f = formatoAdjunto{"audio", "audio/wav", 25 * mibAdjunto}
+	case ".pdf":
+		f = formatoAdjunto{"archivo", "application/pdf", 20 * mibAdjunto}
 	default:
 		return f, false
 	}
@@ -93,6 +95,8 @@ func validarMedioAdjunto(b []byte, f formatoAdjunto) bool {
 		return false
 	}
 	switch f.mime {
+	case "application/pdf":
+		return bytes.HasPrefix(b, []byte("%PDF-"))
 	case "image/jpeg", "image/png", "image/webp":
 		return http.DetectContentType(b) == f.mime
 	case "audio/wav":

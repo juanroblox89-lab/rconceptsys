@@ -175,16 +175,16 @@ func (a *API) handleAdminDrivePickerToken(w http.ResponseWriter, r *http.Request
 		ResponderError(w, 503, "picker_no_configurado", "El selector de Google Drive aún no está configurado.")
 		return
 	}
-	if conexion.CarpetaClientesID == "" || conexion.CarpetaRaizID == "" {
-		ResponderError(w, 409, "drive_sin_organizar", "Organiza el Drive del equipo en Gestión → Equipo.")
-		return
-	}
 	tok, err := a.refrescarTokenDrive(r.Context(), conexion)
 	if err != nil || tok.ExpiresIn <= 0 {
 		responderFalloDrive(w, err)
 		return
 	}
-	padre := conexion.CarpetaRaizID
+	raiz := conexion.CarpetaRaizID
+	if raiz == "" {
+		raiz = "root"
+	}
+	padre := raiz
 	if id := r.URL.Query().Get("cliente_id"); id != "" {
 		clienteID, err := strconv.Atoi(id)
 		if err != nil || clienteID <= 0 {
@@ -197,7 +197,7 @@ func (a *API) handleAdminDrivePickerToken(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if id := textoDrive(cliente.DriveCarpetaID); driveIDValido(id) {
-			if a.carpetaEnArbolEquipo(r.Context(), tok.AccessToken, id, conexion) {
+			if meta, e := a.metadatosCarpeta(r.Context(), tok.AccessToken, id); e == nil && meta.carpetaActiva() {
 				padre = id
 			}
 		}
@@ -211,7 +211,7 @@ func (a *API) handleAdminDrivePickerToken(w http.ResponseWriter, r *http.Request
 		"access_token":  tok.AccessToken,
 		"expires_in":    tok.ExpiresIn,
 		"carpeta_id":    padre,
-		"raiz_id":       conexion.CarpetaRaizID,
+		"raiz_id":       raiz,
 		"clave":         conf.PickerKey,
 		"proyecto_id":   conf.PickerAppID,
 		"correo":        correo,

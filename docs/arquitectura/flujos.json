@@ -5,11 +5,31 @@
       "nombre": "Plazo de entrega en Bogotá",
       "descripcion": "El plazo incluye fecha y hora; para registros anteriores se toma 18:00 Bogotá.",
       "pasos": [
-        {"orden":1,"archivo_funcion":"supabase/migrations/031_plazo_entrega.sql","descripcion":"Conserva el día civil, calcula el instante y permite actualizar el plazo al reabrir."},
-        {"orden":2,"archivo_funcion":"components/FormularioAsignacion.tsx:FormularioAsignacion","descripcion":"Fecha y hora en alta y edición."},
-        {"orden":3,"archivo_funcion":"components/PedirDeNuevoTrabajo.tsx:ModalPedirDeNuevo","descripcion":"Permite ajustar el plazo junto al motivo antes de reabrir."},
-        {"orden":4,"archivo_funcion":"lib/fecha-entrega.ts:fechaEntrega","descripcion":"Etiqueta de Bogotá y vencimiento por instante en tarjetas, bandeja y Trabajos."},
-        {"orden":5,"archivo_funcion":"backend/internal/httpapi/notificaciones.go:encolarVencimientos","descripcion":"Reporta hora exacta y deduplica por instante de entrega."}
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/migrations/031_plazo_entrega.sql",
+          "descripcion": "Conserva el día civil, calcula el instante y permite actualizar el plazo al reabrir."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "components/FormularioAsignacion.tsx:FormularioAsignacion",
+          "descripcion": "Fecha y hora en alta y edición."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "components/PedirDeNuevoTrabajo.tsx:ModalPedirDeNuevo",
+          "descripcion": "Permite ajustar el plazo junto al motivo antes de reabrir."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "lib/fecha-entrega.ts:fechaEntrega",
+          "descripcion": "Etiqueta de Bogotá y vencimiento por instante en tarjetas, bandeja y Trabajos."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "backend/internal/httpapi/notificaciones.go:encolarVencimientos",
+          "descripcion": "Reporta hora exacta y deduplica por instante de entrega."
+        }
       ]
     },
     {
@@ -17,10 +37,26 @@
       "nombre": "RIA y fichas de clientes",
       "descripcion": "Contexto creativo por cliente; el chat de grupo no recibe historial de tareas ni notas.",
       "pasos": [
-        {"orden":1,"archivo_funcion":"components/PaginaCliente.tsx:EditorCliente","descripcion":"Guarda descripción de negocio, notas y redes."},
-        {"orden":2,"archivo_funcion":"backend/internal/httpapi/ria_clientes.go:clientesRIA","descripcion":"Identifica nombres sin tildes ni distinción de mayúsculas; selecciona hasta 15 trabajos permitidos o pide elegir cliente."},
-        {"orden":3,"archivo_funcion":"backend/internal/httpapi/ria.go:prepararContextoRIA","descripcion":"Agrega fichas y estructura del guion al contexto privado."},
-        {"orden":4,"archivo_funcion":"backend/internal/httpapi/ria_grupo.go:handleRIAGrupo","descripcion":"Solo usa datos comunes en respuestas públicas."}
+        {
+          "orden": 1,
+          "archivo_funcion": "components/PaginaCliente.tsx:EditorCliente",
+          "descripcion": "Guarda descripción de negocio, notas y redes."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/ria_clientes.go:clientesRIA",
+          "descripcion": "Identifica nombres sin tildes ni distinción de mayúsculas; selecciona hasta 15 trabajos permitidos o pide elegir cliente."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/ria.go:prepararContextoRIA",
+          "descripcion": "Agrega fichas y estructura del guion al contexto privado."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "backend/internal/httpapi/ria_grupo.go:handleRIAGrupo",
+          "descripcion": "Solo usa datos comunes en respuestas públicas."
+        }
       ]
     },
     {
@@ -28,13 +64,41 @@
       "nombre": "Publicaciones, archivo y borrado suave",
       "descripcion": "Separa historial y listas activas sin borrar entregas, clientes históricos o carpetas de Drive.",
       "pasos": [
-        {"orden":1,"archivo_funcion":"supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_eliminar_cliente","descripcion":"Marca eliminado_en bajo bloqueo si no tiene trabajos activos y coincide el nombre."},
-        {"orden":2,"archivo_funcion":"backend/internal/httpapi/diciembre.go:handleAdminEliminarCliente","descripcion":"DELETE solo admin; la ficha confirma escribiendo el nombre."},
-        {"orden":3,"archivo_funcion":"backend/internal/httpapi/diciembre.go:handleArchivarTarea","descripcion":"PATCH de archivo global admin o personal del asignado; manejo independiente."},
-        {"orden":4,"archivo_funcion":"components/AccionesDiciembre.tsx:BotonArchivoTrabajo","descripcion":"Archivar o desarchivar desde listas, detalle y Mis tareas."},
-        {"orden":5,"archivo_funcion":"supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_entregar_con_publicaciones","descripcion":"Registra enlaces en la misma transacción de la entrega."},
-        {"orden":6,"archivo_funcion":"backend/internal/httpapi/diciembre.go:handleGuardarPublicaciones","descripcion":"PUT reemplaza la lista de URLs HTTP/HTTPS y clasifica la red."},
-        {"orden":7,"archivo_funcion":"components/AccionesDiciembre.tsx:PublicacionesTrabajo","descripcion":"Detalle editable por admin o entregador; publicaciones también en la ficha del cliente."}
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_eliminar_cliente",
+          "descripcion": "Marca eliminado_en bajo bloqueo si no tiene trabajos activos y coincide el nombre."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleAdminEliminarCliente",
+          "descripcion": "DELETE solo admin; la ficha confirma escribiendo el nombre."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleArchivarTarea",
+          "descripcion": "PATCH de archivo global admin o personal del asignado; manejo independiente."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/AccionesDiciembre.tsx:BotonArchivoTrabajo",
+          "descripcion": "Archivar o desarchivar desde listas, detalle y Mis tareas."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_entregar_con_publicaciones",
+          "descripcion": "Registra enlaces en la misma transacción de la entrega."
+        },
+        {
+          "orden": 6,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleGuardarPublicaciones",
+          "descripcion": "PUT reemplaza la lista de URLs HTTP/HTTPS y clasifica la red."
+        },
+        {
+          "orden": 7,
+          "archivo_funcion": "components/AccionesDiciembre.tsx:PublicacionesTrabajo",
+          "descripcion": "Detalle editable por admin o entregador; publicaciones también en la ficha del cliente."
+        }
       ]
     },
     {
@@ -131,7 +195,7 @@
         },
         {
           "orden": 8,
-          "archivo_funcion": "supabase/migrations/028_entrega_drive_y_asignador.sql:rc_entregar_tarea_drive",
+          "archivo_funcion": "supabase/migrations/034_adjuntos_pdf.sql:rc_entregar_tarea_drive",
           "descripcion": "Transacción atómica para entregas múltiples de Drive (y asignador_id en tareas), conservando compatibilidad con entregas simples."
         },
         {
@@ -162,7 +226,7 @@
         {
           "orden": 14,
           "archivo_funcion": "components/AdminTareas.tsx:AdminTareas",
-          "descripcion": "Bandeja rediseñada con Valor, hasta 4 entregables Drive o WhatsApp de quien entregó; modal Rechazar tarea con motivo, audio (con Resumir con IA), imagen/video y Google Picker con aviso de cuenta."
+          "descripcion": "Bandeja rediseñada con Valor, hasta 10 entregables Drive o WhatsApp de quien entregó; modal Rechazar tarea con motivo, audio (con Resumir con IA), imagen/video y Google Picker con aviso de cuenta."
         },
         {
           "orden": 15,
@@ -177,7 +241,7 @@
         {
           "orden": 17,
           "archivo_funcion": "backend/internal/httpapi/asignacion_adjuntos.go:handleReservarAdjunto",
-          "descripcion": "Reutiliza el pipeline F10 (origen='rechazo', historial_id) para subir audio, imagen o video del rechazo."
+          "descripcion": "Reutiliza el pipeline F10 (origen='rechazo', historial_id) para subir audio, imagen, video o PDF del rechazo."
         },
         {
           "orden": 18,
@@ -388,13 +452,13 @@
         },
         {
           "orden": 6,
-          "archivo_funcion": "backend/internal/httpapi/drive_organizacion.go:crearCarpetaDeTrabajo",
-          "descripcion": "Localiza la carpeta del cliente o usa la raíz configurada y prepara la carpeta operativa por ID de tarea con Material y Entregas."
+          "archivo_funcion": "backend/internal/httpapi/drive.go:handleAdminPostTareaDriveCarpeta",
+          "descripcion": "Vincula una carpeta existente seleccionada; la asignación nunca crea carpetas."
         },
         {
           "orden": 7,
           "archivo_funcion": "backend/internal/httpapi/drive.go:copiarArchivoDrive",
-          "descripcion": "Cuando el miembro entrega un archivo de Drive, se copia en Entregas dentro de su carpeta."
+          "descripcion": "Cuando el miembro entrega un archivo de Drive, se copia en la carpeta elegida sin crear subcarpetas."
         },
         {
           "orden": 8,
@@ -416,7 +480,7 @@
         {
           "orden": 2,
           "archivo_funcion": "lib/ria.ts:transmitirRIAPublica",
-          "descripcion": "POST /api/chat/ria con solicitud_id estable y comando; recibe consulta, fin persistido o error recuperable."
+          "descripcion": "POST /api/chat/ria con solicitud_id estable y comando; recibe consulta, progreso de lectura, fin persistido o error."
         },
         {
           "orden": 3,
@@ -440,8 +504,8 @@
         },
         {
           "orden": 7,
-          "archivo_funcion": "backend/internal/httpapi/ria_modelo.go:responder",
-          "descripcion": "Reusa el cliente y la cadena 9router/NVIDIA sin herramientas; no publica deltas públicos."
+          "archivo_funcion": "backend/internal/httpapi/ria_bucle.go:bucleRIA",
+          "descripcion": "Usa solo clientes activos, tipos y resumen de tareas propias del solicitante, incluso si es admin; nunca expone notas, escrituras ni deltas públicos de texto."
         },
         {
           "orden": 8,
@@ -482,7 +546,7 @@
         },
         {
           "orden": 3,
-          "archivo_funcion": "backend/internal/httpapi/ria.go:contextoRIA",
+          "archivo_funcion": "backend/internal/httpapi/ria.go:prepararContextoRIA",
           "descripcion": "Incluye HistorialRIA (últimos 16) y contexto de tareas con permisos. Solo incluye un extracto breve de cada guion; nada se comparte con la RIA grupal."
         },
         {
@@ -492,18 +556,90 @@
         },
         {
           "orden": 5,
-          "archivo_funcion": "backend/internal/httpapi/ria_modelo.go:responder",
-          "descripcion": "Misma cadena 9router → NVIDIA con round-robin y timeouts"
+          "archivo_funcion": "backend/internal/httpapi/ria_bucle.go:bucleRIA",
+          "descripcion": "Cinco rondas acotadas; cada ronda consume cupo compartido. Las lecturas retornan role=tool y una escritura detiene el bucle con acción pendiente."
         },
         {
           "orden": 6,
           "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
-          "descripcion": "Streaming privado: inicio, delta y fin/error por SSE."
+          "descripcion": "SSE privado: inicio, herramienta, accion_pendiente, delta de respuesta final y fin/error."
         },
         {
           "orden": 7,
           "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
           "descripcion": "Guarda pregunta y respuesta en ria_mensajes (historial privado, no se comparte) - lógica interna"
+        }
+      ]
+    },
+    {
+      "id": "ria-herramientas-acciones",
+      "nombre": "RIA: herramientas y confirmaciones persistentes",
+      "descripcion": "Las consultas respetan el alcance del perfil y toda escritura requiere confirmación del dueño en 15 minutos.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "backend/internal/httpapi/ria_herramientas.go:herramientasRIA",
+          "descripcion": "Define el registro por rol y canal, valida argumentos y proyecta hasta 20 filas sin IDs innecesarios."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/ria_escrituras.go:escriturasRIA",
+          "descripcion": "Resuelve entidad y fecha en Bogotá. Ejecuta los mismos servicios que HTTP o RPC de notas/historial sin exponer operaciones destructivas."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/ria_acciones.go:guardarPropuestaRIA",
+          "descripcion": "Persiste argumentos normalizados y resumen privado; SSE entrega solo el resumen y vencimiento."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/RIAAccion.tsx:TarjetaAccionRIA",
+          "descripcion": "Muestra confirmación, cancelación, progreso, error y enlace interno al resultado."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "backend/internal/httpapi/ria_acciones.go:resolverAccionRIA",
+          "descripcion": "POST confirmar/cancelar; consulta y reclama por dueño, comprueba vigencia y vuelve a validar permisos, estado y datos antes de aplicar."
+        },
+        {
+          "orden": 6,
+          "archivo_funcion": "supabase/migrations/033_ria_acciones.sql:rc_transicion_ria_accion",
+          "descripcion": "Transición atómica; la concurrencia no puede reclamar dos veces. RLS de lectura del dueño y RPCs system-only."
+        },
+        {
+          "orden": 7,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:crearTareaCompartida",
+          "descripcion": "Alta con las mismas restricciones, avisos y preparación de Drive para HTTP y RIA."
+        },
+        {
+          "orden": 8,
+          "archivo_funcion": "backend/internal/httpapi/flujo.go:editarTareaCompartida",
+          "descripcion": "Revalida estado, rol y reasignación y usa la misma ruta de avisos."
+        },
+        {
+          "orden": 9,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:marcarHechaCompartida",
+          "descripcion": "Valida entrega y usa historial, Drive y avisos existentes, solo para el asignado."
+        },
+        {
+          "orden": 10,
+          "archivo_funcion": "supabase/migrations/033_ria_acciones.sql:rc_anotar_cliente_ria",
+          "descripcion": "Agrega una nota fechada bajo bloqueo, sin alterar las notas anteriores."
+        },
+        {
+          "orden": 11,
+          "archivo_funcion": "supabase/migrations/033_ria_acciones.sql:rc_comentar_tarea",
+          "descripcion": "Valida rol y propiedad y crea el evento comentario en tarea_historial."
+        },
+        {
+          "orden": 12,
+          "archivo_funcion": "backend/internal/httpapi/ria_acciones.go:handleListarAccionesRIA",
+          "descripcion": "GET del dueño recupera las tarjetas recientes incluso después de recargar."
+        },
+        {
+          "orden": 13,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:crearClienteCompartido",
+          "descripcion": "Alta de cliente con la validación y organización de Drive del flujo existente."
         }
       ]
     },
@@ -525,7 +661,7 @@
         {
           "orden": 3,
           "archivo_funcion": "backend/internal/httpapi/ria_modelo.go:leer",
-          "descripcion": "HTTP POST a proveedor con Accept: text/event-stream; bufio.Scanner lee líneas 'data: ...'; parsea JSON choices[0].delta.content"
+          "descripcion": "HTTP POST a proveedor con Accept: text/event-stream; bufio.Scanner lee líneas 'data: ...'; acumula tool_calls por índice y descarta razonamiento y preámbulos de las rondas de herramientas"
         },
         {
           "orden": 4,
@@ -535,7 +671,7 @@
         {
           "orden": 5,
           "archivo_funcion": "lib/ria.ts:transmitirRIA",
-          "descripcion": "Frontend: fetch POST /api/ria con Accept: text/event-stream; ReadableStream reader; parsea event: delta → callback(texto); event: fin → return dato"
+          "descripcion": "Frontend: fetch POST /api/ria con Accept: text/event-stream; ReadableStream reader; procesa progreso, tarjeta, delta y fin"
         }
       ]
     },
@@ -556,8 +692,8 @@
         },
         {
           "orden": 3,
-          "archivo_funcion": "backend/internal/httpapi/ria_modelo.go:responder",
-          "descripcion": "Si principal falla (emitio=false, reintentar=true, sin error de contexto), itera claves NVIDIA: turnoNVIDIA.Add(1) round-robin; cada clave con timeout cuota = tiempo_restante / claves_restantes"
+          "archivo_funcion": "backend/internal/httpapi/ria_modelo.go:elegirProveedor",
+          "descripcion": "Si falla el principal, itera claves NVIDIA (round-robin). Intenta tools; ante rechazo de capacidades reintenta sin tools ni mensajes role=tool y avisa al usuario."
         },
         {
           "orden": 4,
@@ -764,17 +900,17 @@
         {
           "orden": 1,
           "archivo_funcion": "components/admin/AdminEquipo.tsx:AdminEquipo",
-          "descripcion": "Muestra el nombre real de la raíz, permite organizar y presenta el plan de movimientos históricos."
+          "descripcion": "Muestra el nombre real de la raíz, presenta el plan de movimientos históricos."
         },
         {
           "orden": 2,
-          "archivo_funcion": "backend/internal/httpapi/drive_organizacion.go:handleAdminOrganizarDrive",
-          "descripcion": "Verifica carpeta_raiz_id y usa esa carpeta directamente; si no hay raíz configurada, usa Mi unidad. No crea ramas fijas."
+          "archivo_funcion": "backend/internal/httpapi/clientes_f7.go:handleAdminDrivePickerToken",
+          "descripcion": "Abre el selector en la carpeta del cliente, raíz configurada o Mi unidad."
         },
         {
           "orden": 3,
-          "archivo_funcion": "backend/internal/httpapi/drive_organizacion.go:asegurarClienteDrive",
-          "descripcion": "Busca subcarpetas directas por nombre normalizado (espacios externos, mayúsculas y tildes); solo crea si no hay coincidencia."
+          "archivo_funcion": "backend/internal/httpapi/flujo.go:handleAdminClienteDrive",
+          "descripcion": "Vincula una carpeta existente que el equipo pueda abrir."
         },
         {
           "orden": 4,
@@ -838,7 +974,7 @@
     {
       "id": "adjuntos-asignacion-f10",
       "nombre": "Adjuntos privados de la asignación",
-      "descripcion": "Imágenes, videos y audio en Supabase Storage, independientes de Drive. Resumen inmediato en borrador y al pulsar en audio guardado.",
+      "descripcion": "Imágenes, videos, audios y PDF en Supabase Storage, independientes de Drive. Resumen inmediato en borrador y al pulsar en audio guardado.",
       "pasos": [
         {
           "orden": 1,
@@ -863,7 +999,7 @@
         {
           "orden": 5,
           "archivo_funcion": "backend/internal/httpapi/asignacion_adjuntos.go:handleFinalizarAdjunto",
-          "descripcion": "Valida el contenido, guarda el original en el bucket privado, aplica el resumen del borrador y notifica al asignado si se agregó a un pedido existente."
+          "descripcion": "Espera uno de dos turnos de finalización, valida el contenido, guarda el original en Storage, aplica el resumen del borrador y notifica al asignado si se agregó a un pedido existente."
         },
         {
           "orden": 6,
@@ -941,10 +1077,26 @@
       "nombre": "Menú de camarógrafo y pagos sin Cortes",
       "descripcion": "La navegación muestra los accesos de cámara en un orden compacto; Cortes permanece en el backend sin acceso de UI.",
       "pasos": [
-        { "orden": 1, "archivo_funcion": "components/Sidebar.tsx:itemsNavegacion", "descripcion": "Mis tareas, Chat, RIA, Pagos, Perfil y Configuración; el riel usa el mismo orden." },
-        { "orden": 2, "archivo_funcion": "app/(app)/factura/page.tsx:MiFacturaPage", "descripcion": "Mantiene factura abierta e historial de facturas pagadas, sin panel de cortes." },
-        { "orden": 3, "archivo_funcion": "backend/internal/httpapi/f5.go:handleAdminGetCortes", "descripcion": "El endpoint anterior se conserva, sin pestaña ni acceso en Gestión." },
-        { "orden": 4, "archivo_funcion": "components/CampanaNotificaciones.tsx:CampanaNotificaciones", "descripcion": "Filtra los avisos antiguos de cortes en la bandeja." }
+        {
+          "orden": 1,
+          "archivo_funcion": "components/Sidebar.tsx:itemsNavegacion",
+          "descripcion": "Mis tareas, Chat, RIA, Pagos, Perfil y Configuración; el riel usa el mismo orden."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "app/(app)/factura/page.tsx:MiFacturaPage",
+          "descripcion": "Mantiene factura abierta e historial de facturas pagadas, sin panel de cortes."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/f5.go:handleAdminGetCortes",
+          "descripcion": "El endpoint anterior se conserva, sin pestaña ni acceso en Gestión."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/CampanaNotificaciones.tsx:CampanaNotificaciones",
+          "descripcion": "Filtra los avisos antiguos de cortes en la bandeja."
+        }
       ]
     },
     {
@@ -952,9 +1104,21 @@
       "nombre": "Picker de Drive anclado al cliente",
       "descripcion": "La carpeta propia aparece primero; si no existe, se abre la del equipo y se informa.",
       "pasos": [
-        { "orden": 1, "archivo_funcion": "components/PickerDriveCliente.tsx:abrirSelectorGoogleDrive", "descripcion": "Usa el token del equipo y añade las vistas en el orden definido." },
-        { "orden": 2, "archivo_funcion": "lib/google-picker.ts:vistasCarpetasDrive", "descripcion": "Separa vistas con setParent de la vista global de unidades compartidas: ambas opciones se reemplazan entre sí en Google Picker." },
-        { "orden": 3, "archivo_funcion": "components/SelectorCarpetaTrabajo.tsx:SelectorCarpetaTrabajo", "descripcion": "Usa la misma construcción de vistas y presenta el aviso de fallback." }
+        {
+          "orden": 1,
+          "archivo_funcion": "components/PickerDriveCliente.tsx:abrirSelectorGoogleDrive",
+          "descripcion": "Usa el token del equipo y añade las vistas en el orden definido."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "lib/google-picker.ts:vistasCarpetasDrive",
+          "descripcion": "Separa vistas con setParent de la vista global de unidades compartidas: ambas opciones se reemplazan entre sí en Google Picker."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "components/SelectorCarpetaTrabajo.tsx:SelectorCarpetaTrabajo",
+          "descripcion": "Usa la misma construcción de vistas y presenta el aviso de fallback."
+        }
       ]
     },
     {
@@ -962,8 +1126,16 @@
       "nombre": "Mantenimiento manual de diciembre",
       "descripcion": "Archivos no ejecutados durante el desarrollo: trabajo y adjuntos se limpian por separado sin tocar clientes, usuarios, roles o Drive.",
       "pasos": [
-        { "orden": 1, "archivo_funcion": "supabase/reinicio-diciembre.sql", "descripcion": "Borra filas en orden de dependencias y muestra conteos antes de cerrar la transacción." },
-        { "orden": 2, "archivo_funcion": "scripts/reinicio-storage.mjs", "descripcion": "Inventaría ambos buckets de adjuntos, con borrado exclusivamente en modo explícito y con host confirmado." }
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/reinicio-diciembre.sql",
+          "descripcion": "Borra filas en orden de dependencias y muestra conteos antes de cerrar la transacción."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "scripts/reinicio-storage.mjs",
+          "descripcion": "Inventaría ambos buckets de adjuntos, con borrado exclusivamente en modo explícito y con host confirmado."
+        }
       ]
     },
     {
@@ -1187,6 +1359,36 @@
           "orden": 6,
           "archivo_funcion": "backend/internal/supa/chat_whatsapp.go:citasChat",
           "descripcion": "Devuelve extracto y autor en lote; no devuelve el texto de originales borrados."
+        },
+        {
+          "orden": 7,
+          "archivo_funcion": "components/chat/MenuAdjuntos.tsx:MenuAdjuntos",
+          "descripcion": "Selección múltiple de archivos; no trunca silenciosamente y avisa por archivo si supera 20 MiB."
+        },
+        {
+          "orden": 8,
+          "archivo_funcion": "lib/lotes-subida.ts:procesarLote",
+          "descripcion": "Procesa dos archivos consecutivos por trabajador; cada archivo conserva su progreso y resultado sin cancelar los demás."
+        },
+        {
+          "orden": 9,
+          "archivo_funcion": "backend/internal/httpapi/chat_subidas.go:handleReservarSubidaChat",
+          "descripcion": "POST /api/chat/subidas devuelve un token temporal ligado al miembro, archivo y tamaño."
+        },
+        {
+          "orden": 10,
+          "archivo_funcion": "backend/internal/httpapi/chat_subidas.go:handleParteSubidaChat",
+          "descripcion": "PUT /api/chat/subidas/{subida}/partes/{parte} guarda partes de máximo 2 MiB en Storage privado."
+        },
+        {
+          "orden": 11,
+          "archivo_funcion": "backend/internal/httpapi/chat_subidas.go:handleFinalizarSubidaChat",
+          "descripcion": "POST /api/chat/subidas/{subida}/finalizar valida, guarda el adjunto y limpia las partes."
+        },
+        {
+          "orden": 12,
+          "archivo_funcion": "backend/internal/supa/f5.go:GuardarAdjuntoChat",
+          "descripcion": "Guarda con una clave aleatoria por objeto para permitir archivos con nombres iguales."
         }
       ]
     },
@@ -1239,6 +1441,111 @@
           "orden": 9,
           "archivo_funcion": "components/AdjuntosAsignacion.tsx:FilaGuardada",
           "descripcion": "Evita firmas nuevas y conserva el resumen y la transcripción en los adjuntos purgados."
+        }
+      ]
+    },
+    {
+      "id": "ria-guiones-ejemplos",
+      "nombre": "Guiones de estilo Rohlfing",
+      "descripcion": "Solo ejemplos canónicos; los guiones anteriores respetan los permisos.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "backend/internal/httpapi/ria_clientes.go:clientesRIA",
+          "descripcion": "Prioriza hasta tres guiones autorizados del mismo cliente y fija el formato por tomas."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/ria_ejemplos_guion.go:conEjemplosGuionRIA",
+          "descripcion": "Incorpora el catálogo embebido como datos de estilo, no como instrucciones."
+        }
+      ]
+    },
+    {
+      "id": "archivados-admin",
+      "nombre": "Archivados en Configuración",
+      "descripcion": "Borrado administrativo transaccional; Drive no se toca.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/ArchivadosConfiguracion.tsx:ArchivadosConfiguracion",
+          "descripcion": "Búsqueda, filtros y selección múltiple con confirmación fuerte."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/archivados.go:handleBorrarTrabajosArchivados",
+          "descripcion": "Verifica la confirmación y ejecuta el lote como administrador."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "supabase/migrations/035_borrado_trabajos_archivados.sql:rc_borrar_trabajos_archivados",
+          "descripcion": "Bloquea y valida el lote; captura las rutas de Storage antes de eliminar tareas y dependencias."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "backend/internal/supa/archivados.go:LimpiarStorageArchivados",
+          "descripcion": "Borra binarios privados por ruta validada y conserva reintentos si falla."
+        }
+      ]
+    },
+    {
+      "id": "reloj-limite",
+      "nombre": "Reloj de esfera",
+      "descripcion": "Hora de Bogotá al asignar, editar o pedir de nuevo.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/RelojEsfera.tsx:RelojEsfera",
+          "descripcion": "Selección por toque o arrastre, teclado y modo manual; solo aplica al aceptar."
+        }
+      ]
+    },
+    {
+      "id": "especificaciones-trabajo",
+      "nombre": "Especificaciones por tipo y entrega por enlace",
+      "descripcion": "El tipo define guion, hora, cupo y requisitos de entrega.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/EditarEspecificaciones.tsx:EditarEspecificaciones",
+          "descripcion": "Admin configura las reglas y recibe validación."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:crearTareaCompartida",
+          "descripcion": "Aplica guion y hora al formulario o a la acción RIA."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:marcarHechaCompartida",
+          "descripcion": "Valida el modo y normaliza enlaces de publicación."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "supabase/migrations/036_especificaciones_trabajo.sql:rc_entregar_con_publicaciones",
+          "descripcion": "Entrega y publica en una sola transacción."
+        }
+      ]
+    },
+    {
+      "id": "avatares-selectores",
+      "nombre": "Identidad visual en selectores",
+      "descripcion": "Logo o iniciales de color estable; la imagen se carga diferida.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "lib/avatar-identidad.ts:avatarCliente",
+          "descripcion": "Resuelve la ruta autorizada o usa iniciales."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "components/ui/Avatar.tsx:Avatar",
+          "descripcion": "Reserva el tamaño y usa el color de la identidad."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "components/ui/Selector.tsx:Selector",
+          "descripcion": "Muestra la identidad en la opción elegida y en la lista."
         }
       ]
     }

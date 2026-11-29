@@ -1,7 +1,7 @@
 import type { Cliente, MetodoEntrega, ReferenciaDriveTrabajo, Tarea, TipoElementoEntrega } from "@/lib/types";
 
 export const MAX_REFERENCIAS_TRABAJO = 3;
-export const MAX_ELEMENTOS_ENTREGA_DRIVE = 4;
+export const MAX_ELEMENTOS_ENTREGA_DRIVE = 10;
 const idDrive = /^[\w-]{3,160}$/;
 
 export function enlaceReferenciaDrive(enlace?: string | null): enlace is string {

@@ -1,3 +1,4 @@
+import { avatarCliente, avatarPersona } from "@/lib/avatar-identidad";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, CalendarDays } from "lucide-react";
@@ -45,10 +46,10 @@ export function FilaTrabajo({ tarea, origen, id, novedad, resaltado, soloLectura
   return <li id={id} className={styles.filaTrabajo} data-resaltado={resaltado || undefined} data-acciones={accion ? true : undefined}>
     <div className={styles.trabajoTitulo}>
       <strong title={tarea.titulo}>{tarea.titulo}{novedad && <span className={styles.novedad} aria-label="Nuevo" />}</strong>
-      <span title={tarea.cliente?.nombre}>{tarea.cliente?.nombre ?? "Sin cliente"}</span>
+      <span className={styles.trabajoPersona} title={tarea.cliente?.nombre}>{tarea.cliente && <Avatar {...avatarCliente(tarea.cliente)} tamano={20} aria-hidden="true" />}{tarea.cliente?.nombre ?? "Sin cliente"}</span>
     </div>
     <div className={styles.trabajoPersona}>
-      <Avatar src={tarea.asignado?.foto_path || undefined} iniciales={tarea.asignado?.nombre?.slice(0, 1).toUpperCase() ?? "–"} tamano={24} alt="" />
+      <Avatar {...avatarPersona({id:tarea.asignado_a,nombre:persona,foto_path:tarea.asignado?.foto_path})} tamano={28} aria-hidden="true" />
       <span title={persona}>{persona}</span>
     </div>
     <div className={styles.trabajoMeta}>

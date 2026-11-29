@@ -345,10 +345,13 @@ func (a *API) handleFinalizarAdjunto(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Espera un turno con plazo; el tercer archivo de un lote no es un error.
+	ctx, cancel := context.WithTimeout(r.Context(), 85*time.Second)
+	defer cancel()
 	select {
 	case turnoFinalizarAdjunto <- struct{}{}:
 		defer func() { <-turnoFinalizarAdjunto }()
-	default:
+	case <-ctx.Done():
 		ResponderError(w, 503, "subidas_ocupadas", "Hay otros archivos guardándose. Intenta de nuevo.")
 		return
 	}
@@ -358,8 +361,6 @@ func (a *API) handleFinalizarAdjunto(w http.ResponseWriter, r *http.Request) {
 		errorAdjunto(w)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 85*time.Second)
-	defer cancel()
 	terminado := false
 	defer func() {
 		if terminado {

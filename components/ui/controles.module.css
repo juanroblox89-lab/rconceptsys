@@ -29,3 +29,6 @@
   box-shadow: var(--rc-glass-sombra-flotante);
 }
 :global(html[data-rc-tema="glass"]) .lista li[data-activo=true] { background: var(--rc-glass-hover); }
+
+.selectorIdentidad { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.selectorIdentidad > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

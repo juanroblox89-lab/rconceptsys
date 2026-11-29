@@ -30,9 +30,9 @@ func (a *API) handleAdminPostTareaPedirDeNuevo(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var body struct {
-		Motivo string `json:"motivo"`
-		Fecha  string `json:"fecha_limite"`
-		Hora   string `json:"hora_limite"`
+		Motivo string  `json:"motivo"`
+		Fecha  string  `json:"fecha_limite"`
+		Hora   *string `json:"hora_limite"`
 	}
 	if len(datos) > 0 && json.Unmarshal(datos, &body) != nil {
 		ResponderError(w, 400, "cuerpo_invalido", "Revisa los datos del pedido.")
@@ -46,12 +46,32 @@ func (a *API) handleAdminPostTareaPedirDeNuevo(w http.ResponseWriter, r *http.Re
 	actor := a.usuarioActual(r)
 	ctx := r.Context()
 	var plazo []string
-	if body.Fecha != "" || body.Hora != "" {
-		hora, e := store.NormalizarHoraLimite(body.Hora)
+	if body.Fecha != "" || body.Hora != nil {
+		horaCruda := ""
+		if body.Hora != nil {
+			horaCruda = *body.Hora
+		}
+		hora, e := store.NormalizarHoraLimite(horaCruda)
 		_, e2 := store.PlazoEntrega(body.Fecha, hora)
 		if e != nil || e2 != nil {
 			ResponderError(w, 400, "plazo_invalido", "Selecciona una fecha y hora válidas.")
 			return
+		}
+		if body.Hora == nil || strings.TrimSpace(horaCruda) == "" {
+			previa, err := a.Store.ObtenerTareaPorID(ctx, id)
+			if errors.Is(err, store.ErrNotFound) {
+				ResponderError(w, 404, "tarea_no_encontrada", "No encontramos ese trabajo.")
+				return
+			}
+			if err != nil {
+				ResponderError(w, 500, "error_consultar_tarea", "No pudimos consultar ese trabajo.")
+				return
+			}
+			reglas := previa.Tipo.Reglas()
+			hora = reglas.HoraLimiteDefecto
+			if body.Hora != nil && !reglas.RequiereHoraLimite {
+				hora = ""
+			}
 		}
 		plazo = []string{body.Fecha, hora}
 	}

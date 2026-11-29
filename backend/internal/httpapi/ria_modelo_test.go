@@ -54,7 +54,7 @@ func TestRIARespaldoDirecto(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			var fragmentos []string
-			if e := m.responder(ctx, []riaMensajeModelo{{"user", "prueba"}}, func(s string) error { fragmentos = append(fragmentos, s); return nil }); e != nil {
+			if e := m.responder(ctx, []riaMensajeModelo{{Rol: "user", Texto: "prueba"}}, func(s string) error { fragmentos = append(fragmentos, s); return nil }); e != nil {
 				t.Fatal(e)
 			}
 			if strings.Join(fragmentos, "") != "Uno dos" || len(fragmentos) != 2 {

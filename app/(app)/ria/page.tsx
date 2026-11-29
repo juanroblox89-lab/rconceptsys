@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePerfilActual } from "@/components/AppShell";
+import { ProgresoHerramientaRIA, TarjetaAccionRIA } from "@/components/RIAAccion";
 import { RespuestaRIA } from "@/components/RespuestaRIA";
 import { ArrowRight, ArrowUp, Mic, Square } from "lucide-react";
 import { MarcaRIA } from "@/components/MarcaRIA";
@@ -20,7 +21,7 @@ import {
 } from "@/components/chat/AccionesMensaje";
 
 import { api } from "@/lib/api";
-import { esComposicionIME, preguntasAyudaRIA, transmitirRIA, type MensajeRIA } from "@/lib/ria";
+import { decidirAccionRIA, esComposicionIME, listarAccionesRIA, preguntasAyudaRIA, transmitirRIA, type AccionRIA, type MensajeRIA } from "@/lib/ria";
 import type { Perfil } from "@/lib/types";
 import { useDictadoRIA } from "@/lib/use-dictado-ria";
 import styles from "./ria.module.css";
@@ -52,6 +53,40 @@ function ConversacionRIA() {
   const [pregunta, setPregunta] = useState("");
   const [respuesta, setRespuesta] = useState("");
   const [error, setError] = useState("");
+  const [herramienta, setHerramienta] = useState("");
+  const [acciones, setAcciones] = useState<AccionRIA[]>([]);
+  const [erroresAccion, setErroresAccion] = useState<Record<string, string>>({});
+  const [ocupadas, setOcupadas] = useState<string[]>([]);
+  const candados = useRef(new Set<string>());
+
+  const mostrarAccion = useCallback((x: AccionRIA) => {
+    setAcciones(prev => prev.some(a => a.id === x.id) ? prev.map(a => a.id === x.id ? x : a) : [...prev, x]);
+  }, []);
+
+  async function decidir(accion: AccionRIA, confirmar: boolean) {
+    if (candados.current.has(accion.id)) return;
+    candados.current.add(accion.id);
+    setOcupadas(prev => [...prev, accion.id]);
+    setErroresAccion(prev => ({ ...prev, [accion.id]: "" }));
+    try {
+      mostrarAccion(await decidirAccionRIA(accion.id, confirmar));
+    } catch (e) {
+      if (accion.estado === "pendiente" && Date.parse(accion.vence_en) <= Date.now()) mostrarAccion({ ...accion, estado: "vencida" });
+      else setErroresAccion(prev => ({ ...prev, [accion.id]: e instanceof Error ? e.message : "No pudimos comprobar el cambio." }));
+    } finally {
+      candados.current.delete(accion.id);
+      setOcupadas(prev => prev.filter(id => id !== accion.id));
+    }
+  }
+
+  useEffect(() => {
+    const pendientes = acciones.filter(a => a.estado === "pendiente");
+    if (!pendientes.length) return;
+    const expirar = () => setAcciones(prev => prev.map(a => a.estado === "pendiente" && Date.parse(a.vence_en) <= Date.now() && !candados.current.has(a.id) ? { ...a, estado: "vencida" } : a));
+    const demora = Math.max(250, Math.min(...pendientes.map(a => Date.parse(a.vence_en) - Date.now())));
+    const timer = setTimeout(expirar, demora);
+    return () => clearTimeout(timer);
+  }, [acciones]);
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
@@ -87,9 +122,9 @@ function ConversacionRIA() {
     control.current = c;
     saltarA.current = "";
     seguir.current = true;
-    setPregunta(q); setRespuesta(""); setError(""); setTexto("");
+    setPregunta(q); setRespuesta(""); setError(""); setTexto(""); setHerramienta("");
     try {
-      const r = await transmitirRIA<MensajeRIA>({ pregunta: q }, s => setRespuesta(t => t + s), c.signal);
+      const r = await transmitirRIA<MensajeRIA>({ pregunta: q }, s => setRespuesta(t => t + s), c.signal, { herramienta: setHerramienta, pendiente: mostrarAccion });
       if (!c.signal.aborted) {
         setHistorial(h => [...h, { id: r.pregunta_id ?? -r.id, rol: "user", cuerpo: q, creado_en: r.creado_en }, r]);
       }
@@ -101,10 +136,10 @@ function ConversacionRIA() {
     } finally {
       if (control.current === c) {
         control.current = null;
-        if (!c.signal.aborted) { setPregunta(""); setRespuesta(""); }
+        if (!c.signal.aborted) { setPregunta(""); setRespuesta(""); setHerramienta(""); }
       }
     }
-  }, []);
+  }, [mostrarAccion]);
 
   useEffect(() => {
     const carga = new AbortController();
@@ -115,12 +150,22 @@ function ConversacionRIA() {
       if (carga.signal.aborted) return;
       setHistorial(h); setListo(true);
     }).catch(() => { if (!carga.signal.aborted) setError("No pudimos cargar tu conversación."); });
+    void listarAccionesRIA(carga.signal).then(filas => {
+      if (carga.signal.aborted) return;
+      setAcciones(prev => {
+        const existentes = new Map(filas.toReversed().map(a => [a.id, a]));
+        for (const x of prev) existentes.set(x.id, x);
+        return [...existentes.values()];
+      });
+    }).catch(() => {
+      if (!carga.signal.aborted) mostrarAviso({ tipo: "error", titulo: "No pudimos cargar las confirmaciones de RIA." });
+    });
     return () => {
       carga.abort();
       control.current?.abort();
       control.current = null;
     };
-  }, [intento]);
+  }, [intento, mostrarAviso]);
 
   useLayoutEffect(() => {
     const campo = entrada.current;
@@ -146,7 +191,7 @@ function ConversacionRIA() {
       }
     }
     if (seguir.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [historial, pregunta, respuesta, error, listo, idMensaje, modoAyuda]);
+  }, [historial, pregunta, respuesta, error, listo, idMensaje, modoAyuda, acciones, herramienta]);
 
   function publicar(valor: string) {
     if (!listo || microActivo || control.current) return;
@@ -233,7 +278,7 @@ function ConversacionRIA() {
 
   const sugerencia = sugerenciaPara(perfil);
   const primerNombre = perfil?.nombre.trim().split(/\s+/)[0];
-  const vacio = listo && !historial.length && !enviando;
+  const vacio = listo && !historial.length && !acciones.length && !enviando;
   const mostrarAyuda = modoAyuda && !enviando;
 
   return <>
@@ -313,9 +358,12 @@ function ConversacionRIA() {
             </AccionesMensaje>
           );
         })}
+        {!mostrarAyuda && acciones.map(x => <TarjetaAccionRIA
+          key={x.id} accion={x} ocupada={ocupadas.includes(x.id)} error={erroresAccion[x.id]} onDecidir={confirmar => void decidir(x, confirmar)}
+        />)}
         {enviando && <>
           <article className={`${styles.mensaje} ${styles.propia}`} aria-label="Tu mensaje"><p>{pregunta}</p></article>
-          {respuesta ? <article className={styles.mensaje} aria-label="Respuesta de RIA"><RespuestaRIA texto={respuesta} transmitiendo /></article> : <p role="status" className={styles.pensando}>Pensando</p>}
+          {respuesta ? <article className={styles.mensaje} aria-label="Respuesta de RIA"><RespuestaRIA texto={respuesta} transmitiendo /></article> : herramienta ? <ProgresoHerramientaRIA texto={herramienta} /> : <p role="status" className={styles.pensando}>Pensando</p>}
         </>}
         {error && <div role="alert" className={styles.error}>{error} {!listo && <Boton variante="secundario" tamano="sm" onClick={() => { setError(""); setIntento(n => n + 1); }}>Reintentar</Boton>}</div>}
       </div>

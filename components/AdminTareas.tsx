@@ -1,5 +1,7 @@
 "use client";
 
+import { opcionPersona } from "@/lib/avatar-identidad";
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
 import { Selector, opcionesSelector } from "@/components/ui/Selector";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -465,7 +467,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
                         </div>
                       )}
                       {fechaEntrega(t) && <p className={flujo.ayuda}>{fechaEntrega(t)?.relativa}</p>}
-                       <GuionTrabajo guion={t.guion} />
+                       {reglasTrabajo(t.tipo).permite_guion && <GuionTrabajo guion={t.guion} />}
 
                       {t.tipo?.unidad === "minuto" && (
                         <div style={{ fontSize: 12, color: "var(--rc-azul-texto)", fontWeight: 600 }}>
@@ -569,12 +571,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
 
               {/* Filtros */}
               <div className={flujo.filtrosTrabajo}>
-                <Selector etiqueta="Filtrar por persona" valor={filtroPersona} onCambio={seleccion => setFiltroPersona(seleccion)}  opciones={opcionesSelector(<><option value="">Cualquier persona</option>
-                  {miembrosAprobados.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nombre}
-                    </option>
-                  ))}</>)} />
+                <Selector etiqueta="Filtrar por persona" valor={filtroPersona} onCambio={seleccion => setFiltroPersona(seleccion)}  opciones={[{valor:"", etiqueta:"Todas las personas"}, ...miembrosAprobados.map(opcionPersona)]} />
 
                 <Selector etiqueta="Filtrar por estado" valor={filtroEstado} onCambio={seleccion => setFiltroEstado(seleccion)}  opciones={opcionesSelector(<><option value="">Todo estado</option>
                   <option value="pendiente">Pendiente</option>

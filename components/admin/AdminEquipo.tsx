@@ -103,7 +103,6 @@ export function AdminEquipo() {
     const resultado = params.get("drive");
     if (!resultado) return;
     const mensajes: Record<string, { tipo: "exito" | "error" | "info"; titulo: string; texto?: string }> = {
-      organizacion_pendiente: { tipo: "info", titulo: "Drive conectado", texto: "Pulsa «Organizar Drive» para completar las carpetas." },
       conectado: { tipo: "exito", titulo: "Drive conectado" },
       cancelado: { tipo: "info", titulo: "Conexión cancelada" },
       estado_invalido: { tipo: "error", titulo: "Enlace vencido", texto: "Vuelve a intentar la conexión desde Gestión." },
@@ -356,17 +355,6 @@ export function AdminEquipo() {
     }
   };
 
-  const organizar = async () => {
-    setAccionDrive("organizar"); setPlan(null);
-    try {
-      const r = await api.adminOrganizarDrive();
-      await cargar();
-      mostrarAviso({ tipo: r.clientes_pendientes.length ? "info" : "exito", titulo: "Estructura de Drive preparada",
-        texto: `${r.clientes_listos} fichas listas.${r.clientes_pendientes.length ? ` Pendientes: ${r.clientes_pendientes.join(", ")}. Puedes reintentar.` : ""}` });
-    } catch (e) { mostrarAviso({ tipo: "error", titulo: "No se pudo organizar", texto: (e as Error).message }); }
-    finally { setAccionDrive(""); }
-  };
-
   const simular = async () => {
     setAccionDrive("simular"); setPlan(null); setMovimientos(null);
     try { setPlan(await api.adminSimularMovimientosDrive()); }
@@ -611,15 +599,14 @@ export function AdminEquipo() {
         )}
         {drive?.conectado && <>
           <div className={styles.driveAcciones}>
-            <span className={styles.driveCarpeta}>{drive.carpeta_raiz_nombre ? `Carpeta raíz: ${drive.carpeta_raiz_nombre}` : drive.carpeta_raiz_id ? "Carpeta raíz: nombre no disponible" : "Carpetas sin organizar."}</span>
+            <span className={styles.driveCarpeta}>{drive.carpeta_raiz_nombre ? `Carpeta raíz: ${drive.carpeta_raiz_nombre}` : drive.carpeta_raiz_id ? "Carpeta raíz: nombre no disponible" : "Usa el selector para vincular carpetas existentes."}</span>
             {drive.organizado && <EnlaceExterno className="rc-btn rc-btn--secundario rc-btn--sm" href={`https://drive.google.com/drive/folders/${encodeURIComponent(drive.carpeta_raiz_id)}`}>Abrir en Drive <ExternalLink size={14} aria-hidden="true" /></EnlaceExterno>}
           </div>
           {confirmar ? <div className={styles.confirmacionDrive} role="group" aria-labelledby="confirmar-drive">
-            <p id="confirmar-drive">¿Desconectar el Drive del equipo? Las tareas nuevas dejarán de crear carpetas.</p>
+            <p id="confirmar-drive">¿Desconectar el Drive del equipo? No se podrán seleccionar ni copiar archivos desde la app.</p>
             <Boton variante="peligro" tamano="sm" onClick={desconectarDrive} cargando={accionDrive === "desconectar"}>Sí</Boton>
             <Boton variante="secundario" tamano="sm" disabled={!!accionDrive} onClick={() => setConfirmar(false)}>No</Boton>
           </div> : <div className={styles.driveAcciones}>
-            <Boton variante="secundario" onClick={organizar} disabled={!drive.configurado || !!accionDrive} cargando={accionDrive === "organizar"}>Organizar Drive</Boton>
             {cuentaDriveIncorrecta && drive.configurado && (
               <Boton variante="primario" onClick={conectarDrive} disabled={!!accionDrive} cargando={conectando}>
                 Reconectar

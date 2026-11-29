@@ -14,9 +14,18 @@ import (
 	"rconceptsys/backend/internal/store"
 )
 
-func (s *SupabaseStore) EnviarChat(ctx context.Context, autor, cuerpo string, respuesta *int64, adjuntos []int64) (*store.ChatMensaje, error) {
+func (s *SupabaseStore) EnviarChat(ctx context.Context, autor, cuerpo string, respuesta *int64, adjuntos []int64, tarea ...int64) (*store.ChatMensaje, error) {
 	var id *int64
-	if err := s.client.RPC(ctx, "rc_enviar_chat", map[string]any{"p_autor": autor, "p_cuerpo": cuerpo, "p_respuesta": respuesta, "p_adjuntos": adjuntos}, &id); err != nil {
+	entrada := map[string]any{"p_autor": autor, "p_cuerpo": cuerpo, "p_respuesta": respuesta, "p_adjuntos": adjuntos}
+	rpc := "rc_enviar_chat"
+	if len(tarea) > 0 && tarea[0] > 0 {
+		entrada["p_tarea"] = tarea[0]
+		rpc = "rc_enviar_chat_trabajo"
+	}
+	if err := s.client.RPC(ctx, rpc, entrada, &id); err != nil {
+		if strings.Contains(err.Error(), "trabajo_no_disponible") {
+			return nil, store.ErrNotFound
+		}
 		return nil, err
 	}
 	if id == nil {
@@ -90,7 +99,7 @@ func nuevoTokenPurga() (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
 }
 
-var rutaPurgaChat = regexp.MustCompile(`^[a-f0-9-]{36}/[0-9]+-[A-Za-z0-9_.-]+$`)
+var rutaPurgaChat = regexp.MustCompile(`^[a-f0-9-]{36}/(?:[0-9]+|[A-Z2-7]{26})-[A-Za-z0-9_.-]+$`)
 var idPurgaUUID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 
 func rutaPurgaValida(bucket, id, ruta string) bool {

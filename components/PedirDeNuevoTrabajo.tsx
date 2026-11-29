@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Tarea } from "@/lib/types";
 import { Boton } from "@/components/ui/Boton";
-import { diaBogota, HORA_PREDETERMINADA } from "@/lib/fecha-entrega";
-import { CampoFecha, CampoHora } from "@/components/ui/CamposEspeciales";
+import { diaBogota } from "@/lib/fecha-entrega";
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
+import { RelojEsfera } from "@/components/RelojEsfera";
+import { CampoFecha } from "@/components/ui/CamposEspeciales";
 import { Campo } from "@/components/ui/Campo";
 import { Modal } from "@/components/ui/Modal";
 import styles from "./FlujoTrabajo.module.css";
@@ -29,7 +31,8 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
   const ayudaId = useId();
   const [motivo, setMotivo] = useState("");
   const [fecha, setFecha] = useState(() => tarea.fecha_limite && tarea.fecha_limite >= diaBogota() ? tarea.fecha_limite : diaBogota());
-  const [hora, setHora] = useState(tarea.hora_limite || HORA_PREDETERMINADA);
+  const reglas = reglasTrabajo(tarea.tipo);
+  const [hora, setHora] = useState(tarea.hora_limite || (reglas.requiere_hora_limite ? reglas.hora_limite_defecto : ""));
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const pendiente = useRef(false);
@@ -62,7 +65,7 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
     }}>
       <div className={styles.camposPlazo}>
         <CampoFecha etiqueta="Fecha de entrega" valor={fecha} onCambio={setFecha} requerido disabled={guardando} />
-        <CampoHora etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={v => setHora(v || HORA_PREDETERMINADA)} disabled={guardando} />
+        <RelojEsfera etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={setHora} permiteVacio={!reglas.requiere_hora_limite} disabled={guardando} />
       </div>
       <Campo etiqueta="Motivo (opcional)" como="textarea" filas={4} value={motivo} disabled={guardando}
         aria-invalid={excedido || undefined} aria-describedby={ayudaId}

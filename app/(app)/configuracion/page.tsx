@@ -6,6 +6,7 @@ import type { PreferenciasNotificaciones } from "@/lib/types";
 import { FormularioCelular } from "@/components/Celular";
 import { AvisosPush } from "@/components/AvisosPush";
 import { ActualizacionesApp } from "@/components/ActualizacionesApp";
+import { ArchivadosConfiguracion } from "@/components/ArchivadosConfiguracion";
 import { CampoHora } from "@/components/ui/CamposEspeciales";
 import { CabeceraPagina } from "@/components/ui/CabeceraPagina";
 import { Casilla } from "@/components/ui/Casilla";
@@ -68,6 +69,7 @@ export default function ConfiguracionPage() {
           <div><Boton variante="peligro" onClick={() => setPrefs({ ...prefs, silencio_desde: "", silencio_hasta: "" })}>Quitar horario</Boton></div>
         </fieldset>
       </form>}
+    {admin && <ArchivadosConfiguracion />}
     <FormularioCelular />
     <AvisosPush />
     <ActualizacionesApp />

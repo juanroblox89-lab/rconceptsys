@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const docs = 'docs/ria';
@@ -26,3 +26,20 @@ const destino = 'backend/internal/httpapi/ria_docs_gen.go';
 if (sinDocumentar.length) { console.error('Falta documentar en docs/ria/:\n' + [...new Set(sinDocumentar)].join('\n')); process.exitCode = 1; }
 if (process.argv.includes('--generar')) writeFileSync(destino, generado);
 else if (readFileSync(destino, 'utf8').replaceAll('\r\n','\n') !== generado) { console.error('Actualiza el contexto compilado: node scripts/verificar-ria.mjs --generar'); process.exitCode = 1; }
+
+// go:embed no permite ../; se empaquetan todos los ejemplos de la fuente canónica.
+const carpetaEjemplos = 'docs/guiones-ejemplo';
+const paqueteEjemplos = 'backend/internal/httpapi/guiones_ejemplo';
+const ejemplos = readdirSync(carpetaEjemplos, { withFileTypes: true })
+  .filter(e => e.isFile() && /\.(txt|md)$/i.test(e.name)).map(e => e.name).sort()
+  .map(nombre => ({ nombre, texto: readFileSync(join(carpetaEjemplos, nombre), 'utf8').replaceAll('\r\n', '\n').trim() }));
+if (!ejemplos.length || ejemplos.some(e => !e.texto)) throw new Error('Los ejemplos de Rohlfing deben contener texto.');
+const datosEjemplos = JSON.stringify(ejemplos, null, 2) + '\n';
+const destinoEjemplos = join(paqueteEjemplos, 'ejemplos.json');
+if (process.argv.includes('--generar')) {
+  mkdirSync(paqueteEjemplos, { recursive: true });
+  writeFileSync(destinoEjemplos, datosEjemplos);
+} else if (readFileSync(destinoEjemplos, 'utf8').replaceAll('\r\n', '\n') !== datosEjemplos) {
+  console.error('Actualiza los guiones embebidos: node scripts/verificar-ria.mjs --generar');
+  process.exitCode = 1;
+}

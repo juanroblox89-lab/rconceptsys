@@ -1,5 +1,6 @@
 "use client";
 
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -103,12 +104,13 @@ export function PaginaTrabajo({ id, origen = "asignaciones", persona = "", pedir
           {tarea.pieza && <div><dt>Pieza</dt><dd>{tarea.pieza.nombre}</dd></div>}
           <div><dt>Especificaciones</dt><dd className={styles.textoLargo}>{tarea.descripcion || tarea.titulo}</dd></div>
         </dl>
-        {!admin && <GuionTrabajo guion={tarea.guion} />}
+        {!admin && (reglasTrabajo(tarea.tipo).permite_guion ? <GuionTrabajo guion={tarea.guion} /> : null)}
         <AdjuntosGuardados key={tarea.id} tarea={tarea.id} esAdmin={admin} />
       </section>}
       {tarea && <section className={styles.panel} aria-label="Historial y entregas">
         <h2>Historial y entregas</h2>
-        {admin && <GuionTrabajo guion={tarea.guion} />}
+        {admin && (reglasTrabajo(tarea.tipo).permite_guion ? <GuionTrabajo guion={tarea.guion} /> : null)}
+        {!tarea.archivado_en && <Link href={`/?trabajo=${tarea.id}`} className="rc-btn rc-btn--secundario rc-btn--sm">Comentar en el chat del equipo</Link>}
         <RoadmapHistorial tarea={tarea} />
         {!editable && <ReferenciasDriveTrabajo tarea={tarea} />}
         {(tarea.drive_referencias != null || !(tarea.drive_carpeta_id || tarea.drive_carpeta_url)) && <CarpetaDriveTarea tarea={tarea} onActualizada={setRespuesta} />}

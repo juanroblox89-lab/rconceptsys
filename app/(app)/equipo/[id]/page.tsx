@@ -84,7 +84,7 @@ export default function MiembroDetallePage({ params }: PageProps) {
           <div className={styles.card}>
             <Avatar
               tamano={40}
-              src={miembro.foto_path || undefined}
+              src={miembro.foto_path || undefined} identidad={`persona:${miembro.id}`}
               iniciales={miembro.nombre.charAt(0).toUpperCase()}
               alt={miembro.nombre}
               style={{ width: "72px", height: "72px", fontSize: "28px" }}

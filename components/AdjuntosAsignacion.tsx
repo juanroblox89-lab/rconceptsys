@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Check, Download, Film, ImageIcon, Mic, Music2, Paperclip, ShieldCheck, Trash2 } from "lucide-react";
+import { Check, Download, FileText, Film, ImageIcon, Mic, Music2, Paperclip, ShieldCheck, Trash2 } from "lucide-react";
 import { Boton } from "@/components/ui/Boton";
 import { aceptarAdjuntos, adjuntos, bytesPorMBAdjunto, detectarTipoArchivo, limiteAdjunto, pesoAdjunto, validarPesoAdjunto, type AdjuntoAsignacion, type AdjuntoLocal, type TipoAdjunto } from "@/lib/adjuntos-asignacion";
 import { BarraGrabacion, useGrabacionAudio } from '@/components/ui/BarraGrabacion';
@@ -20,6 +20,7 @@ function Medio({ tipo, url, nombre, visor = false, duracion, renovar }: { tipo: 
   const dialogo = useRef<HTMLDialogElement>(null);
   const [noVisible, setNoVisible] = useState(false);
   const Icono = tipo === "imagen" ? ImageIcon : tipo === "video" ? Film : Music2;
+  if (tipo === "archivo") return <div className={styles.visual}><FileText size={24} aria-hidden="true" /> PDF</div>;
   if (!url || noVisible) return <div className={styles.visual} aria-label={url ? "Vista previa no compatible" : "Cargando vista previa"}><Icono size={24} strokeWidth={1.5} /></div>;
   // Blob y URLs efímeras: no se envían al optimizador de imágenes.
   /* eslint-disable @next/next/no-img-element */
@@ -134,6 +135,7 @@ export function EditorAdjuntos({
   cambiar,
   quitar,
   cantidad,
+  maximo = 10,
   bloqueado,
   onGrabando,
   permitirResumen = true,
@@ -144,6 +146,7 @@ export function EditorAdjuntos({
   cambiar: (actualizar: (lista: AdjuntoLocal[]) => AdjuntoLocal[]) => void;
   quitar: (a: AdjuntoLocal) => void;
   cantidad: number;
+  maximo?: number;
   bloqueado: boolean;
   onGrabando: (v: boolean) => void;
   permitirResumen?: boolean;
@@ -152,6 +155,8 @@ export function EditorAdjuntos({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const vivo = useRef(false);
+  const seleccionando = useRef(false);
+  const [validando, setValidando] = useState(false);
   const enCursoBorrador = useRef<Set<string>>(new Set());
   const [error, setError] = useState("");
   const titulo = useId();
@@ -205,9 +210,13 @@ export function EditorAdjuntos({
   }
 
   async function agregar(archivos: File[], duracion?: number) {
+    if (seleccionando.current || bloqueado) return;
+    seleccionando.current = true;
+    setValidando(true);
+    try {
     const lote: AdjuntoLocal[] = []; const problemas: string[] = [];
     for (let archivo of archivos) {
-      if (cantidad + lote.length >= 10) { problemas.push("Máximo 10 adjuntos."); break; }
+      if (cantidad + lote.length >= maximo) { problemas.push(`Máximo ${maximo} adjuntos.`); break; }
       const tipo = await detectarTipoArchivo(archivo);
       if (!vivo.current) return;
       if (!tipo) { problemas.push("Hay un formato no compatible."); continue; }
@@ -219,6 +228,10 @@ export function EditorAdjuntos({
       lote.push({ id: crypto.randomUUID(), archivo, tipo, resumir: false, estadoResumen: "sin_resumen", duracion });
     }
     setError([...new Set(problemas)].join(" ")); if (lote.length) cambiar(v => [...v, ...lote]);
+    } finally {
+      seleccionando.current = false;
+      if (vivo.current) setValidando(false);
+    }
   }
 
   const grabacion = useGrabacionAudio((archivo, duracion) => void agregar([archivo], duracion), setError, onGrabando, limiteAdjunto.audio * bytesPorMBAdjunto);
@@ -226,11 +239,11 @@ export function EditorAdjuntos({
 
   return <section className={styles.seccion} aria-labelledby={titulo}>
     <div className={styles.cabecera}><h3 id={titulo}>{tituloSeccion}</h3><div className={styles.acciones}>
-      <input ref={input} hidden type="file" multiple accept={aceptarAdjuntos} onChange={e => { const fs = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ""; void agregar(fs); }} />
-      <Boton variante="secundario" tamano="sm" disabled={bloqueado || grabando || cantidad >= 10} onClick={() => input.current?.click()}><Paperclip size={16} aria-hidden="true" /> Adjuntar</Boton>
-      {grabacion.soporta && !grabacion.activa && <Boton variante="fantasma" tamano="sm" disabled={bloqueado || grabando || cantidad >= 10} onClick={() => { setError(""); void grabacion.empezar(); }}><Mic size={16} aria-hidden="true" /> Grabar audio</Boton>}
+      <input ref={input} hidden type="file" multiple disabled={bloqueado || validando} accept={aceptarAdjuntos} onChange={e => { const fs = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ""; void agregar(fs); }} />
+      <Boton variante="secundario" tamano="sm" disabled={bloqueado || grabando || validando || cantidad >= maximo} onClick={() => input.current?.click()}><Paperclip size={16} aria-hidden="true" /> Adjuntar</Boton>
+      {grabacion.soporta && !grabacion.activa && <Boton variante="fantasma" tamano="sm" disabled={bloqueado || grabando || validando || cantidad >= maximo} onClick={() => { setError(""); void grabacion.empezar(); }}><Mic size={16} aria-hidden="true" /> Grabar audio</Boton>}
     </div></div>
-    <span className={styles.ayuda}>{cantidad}/10 · Imagen 10 MB · Video 50 MB · Audio 25 MB</span>
+    <span className={styles.ayuda}>{cantidad}/{maximo} · Imagen 10 MB · Video 50 MB · Audio 25 MB · PDF 20 MB</span>
     {grabacion.activa ? <BarraGrabacion grabacion={grabacion.activa} detener={grabacion.detener} cancelar={grabacion.cancelar} /> : grabando && <span role="status" className={styles.ayuda}>Esperando acceso al micrófono…</span>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {locales.length > 0 && <ul className={`${styles.lista} ${compacto ? styles.listaCompacta : ""}`.trim()}>{locales.map(a => <FilaLocal key={a.id} a={a} bloqueado={bloqueado || grabando} permitirResumen={permitirResumen} quitar={() => quitar(a)} actualizarItem={actualizarItem} onResumir={item => void resumirBorrador(item)} />)}</ul>}

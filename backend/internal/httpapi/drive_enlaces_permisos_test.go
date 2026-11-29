@@ -171,7 +171,6 @@ func TestPermisosTrabajadoresNoAdminEnDriveYAdjuntos(t *testing.T) {
 		{"GET", "/api/admin/drive"},
 		{"POST", "/api/admin/drive/conectar"},
 		{"POST", "/api/admin/drive/desconectar"},
-		{"POST", "/api/admin/drive/organizar"},
 		{"POST", "/api/admin/drive/migrar-carpetas"},
 		{"GET", "/api/admin/drive/picker-token"},
 		{"GET", "/api/admin/drive/archivos"},

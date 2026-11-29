@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -218,50 +219,41 @@ func (a *API) handlePostChatAdjunto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cabecera512 := make([]byte, 512)
-	n, err := archivo.Read(cabecera512)
-	if err != nil && err != io.EOF {
-		ResponderError(w, http.StatusBadRequest, "archivo_ilegible", "No se pudo leer el archivo.")
-		return
-	}
-	tipoMIME := http.DetectContentType(cabecera512[:n])
-	// Los navegadores no siempre detectan bien audios y documentos: se usa el tipo declarado como respaldo.
-	declarado, _, _ := mime.ParseMediaType(cabecera.Header.Get("Content-Type"))
-	if strings.HasPrefix(declarado, "audio/") || strings.HasPrefix(declarado, "video/") {
-		tipoMIME = declarado
-	}
-
-	tipo, ok := tipoDeMime(tipoMIME)
-	if !ok {
-		ResponderError(w, http.StatusBadRequest, "tipo_no_permitido", "Ese tipo de archivo no se puede adjuntar.")
-		return
-	}
-	if tipo == store.AdjuntoVideo && cabecera.Size > maxAdjuntoChat {
-		ResponderError(w, http.StatusBadRequest, "video_grande", "El video supera 20 MB. Súbelo a Drive y comparte la carpeta.")
-		return
-	}
-
-	datos := make([]byte, 0, cabecera.Size)
-	datos = append(datos, cabecera512[:n]...)
-	resto, err := io.ReadAll(io.LimitReader(archivo, maxAdjuntoChat+1))
+	datos, err := io.ReadAll(io.LimitReader(archivo, maxAdjuntoChat+1))
 	if err != nil {
 		ResponderError(w, http.StatusBadRequest, "error_lectura", "No se pudo leer el archivo completo.")
 		return
 	}
-	datos = append(datos, resto...)
-	if int64(len(datos)) > maxAdjuntoChat {
-		ResponderError(w, http.StatusBadRequest, "archivo_grande", "El archivo supera el límite de 20 MB.")
+	var duracion *int
+	if v, err := strconv.Atoi(strings.TrimSpace(r.FormValue("duracion_seg"))); err == nil && v >= 0 && v <= 3600 {
+		duracion = &v
+	}
+	a.guardarBinarioChat(r.Context(), w, yo.ID, cabecera.Filename, cabecera.Header.Get("Content-Type"), duracion, datos)
+}
+
+func (a *API) guardarBinarioChat(ctx context.Context, w http.ResponseWriter, autor, nombre, declarado string, duracion *int, datos []byte) {
+	if len(datos) == 0 || len(datos) > maxAdjuntoChat {
+		ResponderError(w, 413, "tamano_adjunto", "El archivo está vacío o supera el límite de 20 MB.")
 		return
 	}
-
-	var duracion *int
-	if s := strings.TrimSpace(r.FormValue("duracion_seg")); s != "" {
-		if v, err := strconv.Atoi(s); err == nil && v >= 0 && v <= 3600 {
-			duracion = &v
+	tipoMIME := http.DetectContentType(datos)
+	declarado, _, _ = mime.ParseMediaType(declarado)
+	// Solo usar la declaración cuando el detector no distingue el contenedor.
+	if tipoMIME == "application/octet-stream" || tipoMIME == "application/ogg" || tipoMIME == "video/webm" || tipoMIME == "video/mp4" {
+		if tipoMIME == "video/webm" && (declarado == "audio/webm" || (declarado == "video/webm" && duracion != nil)) {
+			tipoMIME = "audio/webm"
+		} else if f, ok := formatoAsignacion(nombre, "audio"); ok && f.mime == declarado && validarMedioAdjunto(datos, f) {
+			tipoMIME = declarado
+		} else if f, ok := formatoAsignacion(nombre, "video"); ok && f.mime == declarado && validarMedioAdjunto(datos, f) {
+			tipoMIME = declarado
 		}
 	}
-
-	adjunto, err := a.Store.GuardarAdjuntoChat(r.Context(), yo.ID, tipo, cabecera.Filename, tipoMIME, int64(len(datos)), duracion, datos)
+	tipo, ok := tipoDeMime(tipoMIME)
+	if !ok {
+		ResponderError(w, http.StatusUnsupportedMediaType, "tipo_no_permitido", "Ese tipo de archivo no se puede adjuntar.")
+		return
+	}
+	adjunto, err := a.Store.GuardarAdjuntoChat(ctx, autor, tipo, nombre, tipoMIME, int64(len(datos)), duracion, datos)
 	if err != nil {
 		ResponderError(w, http.StatusInternalServerError, "error_guardar", "No se pudo guardar el archivo.")
 		return

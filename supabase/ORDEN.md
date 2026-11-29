@@ -29,6 +29,14 @@ No se aplicaron desde el agente. Partir de una base que ya tenga 001–011 aplic
 20. [`migrations/031_plazo_entrega.sql`](migrations/031_plazo_entrega.sql) — hora límite civil de Bogotá (18:00 para fechas existentes), instante calculado, columnas de archivo y compatibilidad con Pedir de nuevo. Aplicar después de 030.
 21. [`migrations/032_clientes_publicaciones_archivo.sql`](migrations/032_clientes_publicaciones_archivo.sql) — borrado suave, ficha creativa, enlaces de publicación y RPC privados para archivo y entrega. Aplicar después de 031, antes de desplegar. No aplicada a producción.
 
+22. [`migrations/033_ria_acciones.sql`](migrations/033_ria_acciones.sql) — confirmaciones RIA con RLS por dueño y transición exclusiva; RPC de notas fechadas y comentarios. Aplicar después de 032 y antes de desplegar el backend de herramientas. No aplicada a producción.
+
+23. [`migrations/034_adjuntos_pdf.sql`](migrations/034_adjuntos_pdf.sql) — habilita PDF en adjuntos privados y alinea el límite de entregables Drive en diez. Aplicar después de 033, antes del despliegue. No aplicada a producción.
+
+24. [`migrations/035_borrado_trabajos_archivados.sql`](migrations/035_borrado_trabajos_archivados.sql) — borrado exclusivo de administradores y cola de limpieza de Storage. Aplicar después de 034, antes de desplegar. No aplicada a producción.
+
+25. [`migrations/036_especificaciones_trabajo.sql`](migrations/036_especificaciones_trabajo.sql) — reglas de guion, hora, adjuntos y modo de entrega por tipo. Aplica después de 035. No aplicada a producción.
+
 ## Aplicación de 026 · RIA en el grupo
 
 1. Valida primero en una base de pruebas aislada con 001–025 aplicadas y datos sintéticos. En el SQL Editor del proyecto autorizado, ejecuta **el archivo completo** como rol de migraciones (o `psql -v ON_ERROR_STOP=1 -f supabase/migrations/026_ria_grupo.sql` desde una conexión autorizada). Es transaccional e idempotente; no lo ejecutes aquí ni sobre una base sin verificar.

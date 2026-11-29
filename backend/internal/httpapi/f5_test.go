@@ -164,7 +164,7 @@ func TestF5ChatAdjuntos(t *testing.T) {
 	}
 
 	// Audio (el nombre y el tipo declarado mandan)
-	audio := subirAdjunto(t, routes, editorID, "nota.webm", []byte{0x1A, 0x45, 0xDF, 0xA3, 0x01, 0x02}, "audio/webm")
+	audio := subirAdjunto(t, routes, editorID, "nota.webm", []byte("\x1a\x45\xdf\xa3\x87\x42\x82\x84webm\x18\x53\x80\x67\x8a\x16\x54\xae\x6b\x85\xae\x83\x83\x81\x02"), "audio/webm")
 	if audio.Code != http.StatusCreated {
 		t.Fatalf("subir audio: esperado 201, obtenido %d: %s", audio.Code, audio.Body.String())
 	}

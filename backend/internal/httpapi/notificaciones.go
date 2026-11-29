@@ -252,10 +252,10 @@ func (a *API) handleCronNotificaciones(w http.ResponseWriter, r *http.Request) {
 		ResponderError(w, 401, "cron_no_autorizado", "No tienes acceso a esta operación.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 29*time.Second)
 	defer cancel()
 	var fallos error
-	for _, trabajo := range []func(context.Context) error{a.encolarVencimientos, a.revisarCambiosDrive, a.enviarColaNotificaciones} {
+	for _, trabajo := range []func(context.Context) error{a.encolarVencimientos, a.revisarCambiosDrive, a.enviarColaNotificaciones, a.Store.LimpiarStorageArchivados} {
 		paso, terminar := context.WithTimeout(ctx, 7*time.Second)
 		fallos = errors.Join(fallos, trabajo(paso))
 		terminar()

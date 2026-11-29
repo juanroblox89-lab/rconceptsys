@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+assert.ok(process.argv[2], 'Indica el entrypoint local de PGlite.');
+const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href);
+const db = new PGlite();
+const sql = readFileSync(new URL('../supabase/migrations/033_ria_acciones.sql', import.meta.url), 'utf8');
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const [admin, persona, otro, accion, vencida] = [1,2,3,4,5].map(id);
+try {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth;
+    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+    grant usage on schema auth to authenticated;
+    create table perfiles (id uuid primary key, estado text, es_admin boolean);
+    create table clientes (id integer primary key, notas text, eliminado_en timestamptz);
+    create table tareas (id bigint primary key, asignado_a uuid references perfiles);
+    create table tarea_historial (tarea_id bigint references tareas, actor_id uuid references perfiles, evento text check(evento in ('entrega_enviada')), detalle text);
+    insert into perfiles values ('${admin}','aprobado',true), ('${persona}','aprobado',false), ('${otro}','aprobado',false);
+    insert into clientes values (1,'Nota anterior',null);
+    insert into tareas values (1,'${persona}');
+    insert into tarea_historial values (1,'${persona}','entrega_enviada','Entrega previa');
+  `);
+  await db.exec(sql);
+  await db.exec(sql);
+  const q = async (s, p = []) => (await db.query(s, p)).rows;
+  await db.exec('set role service_role');
+  await q("insert into ria_acciones(id,perfil_id,herramienta,args,resumen,vence_en) values($1,$2,'crear_tarea','{}','Crear tarea',now()+interval '15 minutes'),($3,$2,'crear_tarea','{}','Vencida',now()-interval '1 minute')", [accion, admin, vencida]);
+  const mover = (p, a, desde, hasta, dato = null) => q('select rc_transicion_ria_accion($1,$2,$3,$4,$5) ok', [p,a,desde,hasta,dato]);
+  assert.deepEqual(await mover(otro, accion, 'pendiente', 'ejecutando'), [{ok:false}]);
+  assert.deepEqual(await mover(admin, vencida, 'pendiente', 'ejecutando'), [{ok:false}]);
+  assert.deepEqual(await mover(admin, accion, 'pendiente', 'ejecutando'), [{ok:true}]);
+  assert.deepEqual(await mover(admin, accion, 'pendiente', 'ejecutando'), [{ok:false}]);
+  assert.deepEqual(await mover(admin, accion, 'ejecutando', 'hecha', { mensaje: 'Listo' }), [{ok:true}]);
+  await assert.rejects(q('select rc_anotar_cliente_ria($1,1,$2)', [persona,'nota']), /no_autorizado/);
+  await q('select rc_anotar_cliente_ria($1,1,$2)', [admin,'Primera nota']);
+  await q('select rc_anotar_cliente_ria($1,1,$2)', [admin,'Segunda nota']);
+  await assert.rejects(q('select rc_comentar_tarea($1,1,$2)', [otro,'nota']), /tarea_no_encontrada/);
+  await q('select rc_comentar_tarea($1,1,$2)', [persona,'Nota reasignada']);
+  await db.exec('reset role');
+  assert.match((await q('select notas from clientes'))[0].notas, /^Nota anterior\n\d{4}-\d\d-\d\d \d\d:\d\d · Primera nota\n.* · Segunda nota$/);
+  assert.deepEqual(await q('select evento, detalle from tarea_historial order by evento'), [{ evento: 'comentario', detalle: 'Nota reasignada' }, { evento: 'entrega_enviada', detalle: 'Entrega previa' }]);
+  await db.exec('set role anon');
+  await assert.rejects(q('select id from ria_acciones'), /permission denied/);
+  await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${otro}'`);
+  assert.deepEqual(await q('select id from ria_acciones'), []);
+  await db.exec(`set request.jwt.claim.sub = '${admin}'`);
+  assert.deepEqual(await q('select estado, resultado from ria_acciones where id=$1', [accion]), [{ estado: 'hecha', resultado: { mensaje:'Listo' } }]);
+  await assert.rejects(q('select args from ria_acciones'), /permission denied/);
+  await assert.rejects(q("update ria_acciones set estado='pendiente'"), /permission denied/);
+  await assert.rejects(mover(admin, accion, 'pendiente', 'ejecutando'), /permission denied/);
+  console.log('SQL OK: 033 aplicada dos veces, RLS y RPC exclusivos, transición única, vencimiento, append e historial.');
+} finally { await db.close(); }

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
 import type { Publicacion, Tarea } from "@/lib/types";
 import { Boton } from "./ui/Boton";
 import { Campo } from "./ui/Campo";
@@ -12,17 +13,17 @@ import { useAviso } from "./ui/Aviso";
 import styles from "./FlujoTrabajo.module.css";
 
 export function trabajoDeVideo(t: Tarea) {
-  return /video/i.test(`${t.tipo?.clave ?? ""} ${t.tipo?.nombre ?? ""}`);
+  return reglasTrabajo(t.tipo).permite_enlaces_publicacion;
 }
 
 export function enlacesDeTexto(texto: string) {
   return texto.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
 }
 
-export function CampoPublicaciones({ valor, onCambio, disabled }: { valor: string; onCambio(v: string): void; disabled?: boolean }) {
+export function CampoPublicaciones({ valor, onCambio, disabled, requerido }: { valor: string; onCambio(v: string): void; disabled?: boolean; requerido?: boolean }) {
   const ayuda = useId();
   return <div className={styles.lista}>
-    <Campo etiqueta="Enlaces de publicación (opcional)" como="textarea" filas={3} maxLength={15010}
+    <Campo etiqueta={requerido ? "Enlaces de publicación (obligatorio)" : "Enlaces de publicación (opcional)"} como="textarea" filas={3} maxLength={15010}
       placeholder="https://www.instagram.com/…" aria-describedby={ayuda} value={valor} disabled={disabled}
       onChange={e => onCambio(e.target.value)} />
     <p id={ayuda} className={styles.ayuda}>Pega un enlace por línea, hasta 10. Se detecta la red automáticamente.</p>

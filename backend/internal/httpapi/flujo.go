@@ -70,27 +70,38 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 		ResponderError(w, 400, "id_invalido", "No encontramos ese trabajo.")
 		return
 	}
-	t, err := a.Store.ObtenerTareaPorID(r.Context(), id)
-	if err != nil {
-		ResponderError(w, 404, "tarea_no_encontrada", "No encontramos ese trabajo.")
-		return
-	}
 	var datos map[string]json.RawMessage
 	if leerJSONCuerpo(r, maxBytesDatosTarea, &datos) != nil {
 		ResponderError(w, 400, "datos_invalidos", "Revisa los datos del trabajo.")
 		return
 	}
+	actualizado, fallo := a.editarTareaCompartida(r.Context(), a.usuarioActual(r), id, datos, false)
+	if fallo != nil {
+		fallo.responder(w)
+		return
+	}
+	ResponderJSON(w, 200, actualizado)
+}
+
+func (a *API) editarTareaCompartida(ctx context.Context, yo *store.Perfil, id int64, datos map[string]json.RawMessage, validar bool) (*store.Tarea, *falloFlujo) {
+	if yo == nil || !yo.EsAdmin || yo.Estado != store.EstadoAprobado {
+		return nil, problemaFlujo(403, "no_autorizado", "Solo un administrador puede editar trabajos.")
+	}
+	t, err := a.Store.ObtenerTareaPorID(ctx, id)
+	if err != nil {
+		return nil, problemaFlujo(404, "tarea_no_encontrada", "No encontramos ese trabajo.")
+	}
 	campos := map[string]any{}
 	var forzar bool
-	var nuevaCarpeta string
 	for k, raw := range datos {
 		if k == "drive_referencias" {
 			refs, err := validarReferenciasTrabajo(raw)
 			if err != nil {
-				ResponderError(w, 400, "referencias_invalidas", err.Error())
-				return
+				return nil, problemaFlujo(400, "referencias_invalidas", err.Error())
 			}
-			refs = a.enriquecerReferenciasTrabajo(r.Context(), refs)
+			if !validar {
+				refs = a.enriquecerReferenciasTrabajo(ctx, refs)
+			}
 			if t.DriveReferencias == nil || !slices.Equal(refs, t.DriveReferencias) {
 				campos[k] = refs
 			}
@@ -98,99 +109,81 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 		}
 		var v any
 		if json.Unmarshal(raw, &v) != nil {
-			ResponderError(w, 400, "datos_invalidos", "Revisa los datos del trabajo.")
-			return
+			return nil, problemaFlujo(400, "datos_invalidos", "Revisa los datos del trabajo.")
 		}
 		switch k {
 		case "forzar":
 			var ok bool
 			if forzar, ok = v.(bool); !ok {
-				ResponderError(w, 400, "datos_invalidos", "Revisa la confirmación de rol.")
-				return
+				return nil, problemaFlujo(400, "datos_invalidos", "Revisa la confirmación de rol.")
 			}
-		case "drive_crear":
-			s, ok := v.(string)
-			if !ok || strings.TrimSpace(s) == "" || len([]rune(s)) > 80 || (datos["drive_carpeta_id"] != nil && string(datos["drive_carpeta_id"]) != "null") {
-				ResponderError(w, 400, "carpeta_invalida", "Elige una sola carpeta y usa un nombre de hasta 80 caracteres.")
-				return
-			}
-			nuevaCarpeta = strings.TrimSpace(s)
 		case "tipo_id":
 			n, ok := v.(float64)
 			if !ok || n != float64(int(n)) {
-				ResponderError(w, 400, "tipo_invalido", "Selecciona un tipo de trabajo.")
-				return
+				return nil, problemaFlujo(400, "tipo_invalido", "Selecciona un tipo de trabajo.")
 			}
-			tipo, e := a.Store.ObtenerTipoTrabajoPorID(r.Context(), int(n))
+			tipo, e := a.Store.ObtenerTipoTrabajoPorID(ctx, int(n))
 			if e != nil || !tipo.Activo {
-				ResponderError(w, 400, "tipo_invalido", "Selecciona un tipo de trabajo activo.")
-				return
+				return nil, problemaFlujo(400, "tipo_invalido", "Selecciona un tipo de trabajo activo.")
 			}
 			campos[k] = int(n)
 		case "asignado_a":
 			s, ok := v.(string)
 			if !ok {
-				ResponderError(w, 400, "persona_invalida", "Selecciona una persona.")
-				return
+				return nil, problemaFlujo(400, "persona_invalida", "Selecciona una persona.")
 			}
-			p, e := a.Store.ObtenerPerfilPorID(r.Context(), s)
+			p, e := a.Store.ObtenerPerfilPorID(ctx, s)
 			if e != nil || p.Estado != store.EstadoAprobado || p.EsAdmin {
-				ResponderError(w, 400, "persona_invalida", "Selecciona una persona aprobada del equipo.")
-				return
+				return nil, problemaFlujo(400, "persona_invalida", "Selecciona una persona aprobada del equipo.")
 			}
 			campos[k] = s
 		case "guion":
 			s, ok := v.(string)
 			if !ok {
-				ResponderError(w, 400, "guion_invalido", "Escribe el guion como texto.")
-				return
+				return nil, problemaFlujo(400, "guion_invalido", "Escribe el guion como texto.")
 			}
-			guion, ok := validarGuion(w, s)
-			if !ok {
-				return
+			guion, problemaGuion := normalizarGuion(s)
+			if problemaGuion != nil {
+				return nil, problemaGuion
 			}
 			campos[k] = guion
 		case "hora_limite":
 			h, ok := v.(string)
 			hora, err := store.NormalizarHoraLimite(h)
+			if h == "" {
+				hora = ""
+			}
 			if !ok || err != nil {
-				ResponderError(w, 400, "hora_invalida", "Selecciona una hora de entrega válida.")
-				return
+				return nil, problemaFlujo(400, "hora_invalida", "Selecciona una hora de entrega válida.")
 			}
 			campos[k] = hora
 		case "descripcion", "fecha_limite":
 			s, ok := v.(string)
 			if !ok || len([]rune(s)) > 1000 {
-				ResponderError(w, 400, "texto_invalido", "Revisa la descripción y la fecha.")
-				return
+				return nil, problemaFlujo(400, "texto_invalido", "Revisa la descripción y la fecha.")
 			}
 			if k == "fecha_limite" {
 				if _, e := time.Parse("2006-01-02", s); e != nil {
-					ResponderError(w, 400, "fecha_invalida", "Selecciona una fecha de entrega válida.")
-					return
+					return nil, problemaFlujo(400, "fecha_invalida", "Selecciona una fecha de entrega válida.")
 				}
 			}
 			campos[k] = strings.TrimSpace(s)
 		case "drive_carpeta_id":
 			s, ok := v.(string)
 			if !ok || !driveIDValido(s) {
-				ResponderError(w, 400, "carpeta_invalida", "Selecciona una carpeta válida de Drive.")
-				return
+				return nil, problemaFlujo(400, "carpeta_invalida", "Selecciona una carpeta válida de Drive.")
 			}
-			if e := a.verificarCarpetaCliente(r.Context(), t.ClienteID, s); e != nil {
-				ResponderError(w, 400, "carpeta_invalida", e.Error())
-				return
+			if e := a.verificarCarpetaCliente(ctx, t.ClienteID, s); e != nil {
+				return nil, problemaFlujo(400, "carpeta_invalida", e.Error())
 			}
 			campos[k] = s
 			campos["drive_carpeta_url"] = "https://drive.google.com/drive/folders/" + s
 		default:
-			ResponderError(w, 400, "campo_no_permitido", "Ese dato no se puede cambiar desde aquí.")
-			return
+			return nil, problemaFlujo(400, "campo_no_permitido", "Ese dato no se puede cambiar desde aquí.")
 		}
 	}
 	if t.Estado != store.EstadoTareaPendiente && t.Estado != store.EstadoTareaRechazada {
-		ResponderError(w, 409, "trabajo_cerrado", "Solo puedes editar trabajos pendientes o devueltos.")
-		return
+		return nil, problemaFlujo(409, "trabajo_cerrado", "Solo puedes editar trabajos pendientes o devueltos.")
 	}
 	if campos["tipo_id"] != nil || campos["asignado_a"] != nil {
 		tipoID, personaID := t.TipoID, t.AsignadoA
@@ -201,11 +194,10 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 			personaID = v
 		}
 		if !forzar && (tipoID != t.TipoID || personaID != t.AsignadoA) {
-			tipo, e1 := a.Store.ObtenerTipoTrabajoPorID(r.Context(), tipoID)
-			persona, e2 := a.Store.ObtenerPerfilPorID(r.Context(), personaID)
+			tipo, e1 := a.Store.ObtenerTipoTrabajoPorID(ctx, tipoID)
+			persona, e2 := a.Store.ObtenerPerfilPorID(ctx, personaID)
 			if e1 != nil || e2 != nil {
-				ResponderError(w, 400, "datos_invalidos", "Revisa el tipo de trabajo y la persona.")
-				return
+				return nil, problemaFlujo(400, "datos_invalidos", "Revisa el tipo de trabajo y la persona.")
 			}
 			if tipo.RolID != nil {
 				coincide := false
@@ -216,29 +208,36 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if !coincide {
-					ResponderError(w, 422, "rol_no_coincide", "La persona no tiene el rol de este trabajo.")
-					return
+					return nil, problemaFlujo(422, "rol_no_coincide", "La persona no tiene el rol de este trabajo.")
 				}
 			}
 		}
 	}
-	if nuevaCarpeta != "" {
-		copia := *t
-		if v, ok := campos["tipo_id"].(int); ok {
-			copia.Tipo, _ = a.Store.ObtenerTipoTrabajoPorID(r.Context(), v)
+	tipoNuevo := t.Tipo
+	if n, ok := campos["tipo_id"].(int); ok && n != t.TipoID {
+		tipoNuevo, err = a.Store.ObtenerTipoTrabajoPorID(ctx, n)
+		if err != nil {
+			return nil, problemaFlujo(400, "tipo_invalido", "Elige un tipo de trabajo activo.")
 		}
-		if v, ok := campos["descripcion"].(string); ok {
-			copia.Descripcion = &v
+	}
+	reglas := tipoNuevo.Reglas()
+	if campos["tipo_id"] != nil || campos["guion"] != nil {
+		guion := t.Guion
+		if v, ok := campos["guion"].(string); ok {
+			guion = v
 		}
-		if v, ok := campos["fecha_limite"].(string); ok {
-			copia.FechaLimite = &v
+		if fallo := validarGuionTipo(reglas, guion); fallo != nil {
+			return nil, fallo
 		}
-		f, e := a.crearCarpetaDeTrabajo(r.Context(), &copia)
-		if e != nil {
-			responderFalloDrive(w, e)
-			return
+	}
+	if h, ok := campos["hora_limite"].(string); ok && h == "" {
+		if reglas.RequiereHoraLimite {
+			return nil, problemaFlujo(400, "hora_requerida", "Elige una hora límite.")
 		}
-		campos["drive_carpeta_id"], campos["drive_carpeta_url"] = f.ID, f.Enlace
+		campos["hora_limite"] = nil
+	}
+	if validar {
+		return t, nil
 	}
 	for k, v := range campos {
 		switch k {
@@ -277,10 +276,8 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(campos) == 0 {
-		ResponderJSON(w, 200, t)
-		return
+		return t, nil
 	}
-	yo := a.usuarioActual(r)
 	actorID := ""
 	if yo != nil {
 		actorID = yo.ID
@@ -292,22 +289,20 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 			campos["asignador_id"] = nil
 		}
 	}
-	actualizado, err := a.Store.ActualizarTarea(r.Context(), id, campos)
+	actualizado, err := a.Store.ActualizarTarea(ctx, id, campos)
 	if err == store.ErrConflict {
-		ResponderError(w, 409, "trabajo_cerrado", "Solo puedes editar trabajos pendientes o devueltos.")
-		return
+		return nil, problemaFlujo(409, "trabajo_cerrado", "Solo puedes editar trabajos pendientes o devueltos.")
 	}
 	if err != nil {
-		ResponderError(w, 500, "error_guardar", "No pudimos guardar los cambios.")
-		return
+		return nil, problemaFlujo(500, "error_guardar", "No pudimos guardar los cambios.")
 	}
 	if nuevo, ok := campos["asignado_a"].(string); ok && nuevo != t.AsignadoA {
-		a.avisarCambioAsignacion(r.Context(), actualizado, t.AsignadoA, actorID)
+		a.avisarCambioAsignacion(ctx, actualizado, t.AsignadoA, actorID)
 	} else {
-		a.avisarPedidoActualizado(r.Context(), actualizado, actorID, "Cambios en el pedido")
+		a.avisarPedidoActualizado(ctx, actualizado, actorID, "Cambios en el pedido")
 	}
-	a.enriquecerTareasReferencias(r.Context(), []*store.Tarea{actualizado})
-	ResponderJSON(w, 200, actualizado)
+	a.enriquecerTareasReferencias(ctx, []*store.Tarea{actualizado})
+	return actualizado, nil
 }
 
 func tituloConHoraLimite(titulo string, t *store.Tarea) string {
@@ -343,20 +338,14 @@ func driveIDValido(s string) bool {
 	return true
 }
 
-func (a *API) verificarCarpetaCliente(ctx context.Context, clienteID *int, carpetaID string) error {
-	a.F5.DriveMu.Lock()
-	defer a.F5.DriveMu.Unlock()
-	c, token, err := a.contextoArbolDrive(ctx)
+func (a *API) verificarCarpetaCliente(ctx context.Context, _ *int, carpetaID string) error {
+	token, err := a.tokenDrive(ctx)
 	if err != nil {
 		return fmt.Errorf("Conecta el Drive del equipo para comprobar la carpeta.")
 	}
-	padre, err := a.padreDeTrabajoDrive(ctx, c, token, clienteID)
-	if err != nil {
-		return fmt.Errorf("No pudimos preparar la carpeta del cliente.")
-	}
 	f, err := a.metadatosCarpeta(ctx, token, carpetaID)
-	if err != nil || !f.carpetaEn(padre) || f.Nombre == "Material del lugar" || f.Nombre == "Producto" {
-		return fmt.Errorf("Elige una carpeta de trabajo dentro de la carpeta correspondiente.")
+	if err != nil || !f.carpetaActiva() {
+		return fmt.Errorf("Elige una carpeta existente a la que tenga acceso el Drive del equipo.")
 	}
 	return nil
 }
@@ -376,33 +365,15 @@ func (a *API) handleAdminClienteDrive(w http.ResponseWriter, r *http.Request) {
 		Crear     bool   `json:"crear"`
 		CarpetaID string `json:"carpeta_id"`
 	}
-	if leerJSONCuerpo(r, 8192, &req) != nil {
-		ResponderError(w, 400, "datos_invalidos", "Elige una carpeta o crea una nueva.")
+	if leerJSONCuerpo(r, 8192, &req) != nil || req.Crear || !driveIDValido(req.CarpetaID) {
+		ResponderError(w, 400, "carpeta_invalida", "Elige una carpeta existente de Drive.")
 		return
 	}
-	a.F5.DriveMu.Lock()
-	defer a.F5.DriveMu.Unlock()
-	ctx := r.Context()
-	conexion, token, err := a.contextoArbolDrive(ctx)
-	if err != nil {
-		responderFalloDrive(w, err)
+	if err := a.verificarCarpetaCliente(r.Context(), &id, req.CarpetaID); err != nil {
+		ResponderError(w, 400, "carpeta_invalida", err.Error())
 		return
 	}
-	var actual *store.Cliente
-	if req.Crear {
-		actual, err = a.asegurarClienteDrive(ctx, token, conexion.CarpetaClientesID, c)
-	} else {
-		if !driveIDValido(req.CarpetaID) {
-			ResponderError(w, 400, "carpeta_invalida", "Selecciona una carpeta válida.")
-			return
-		}
-		f, e := a.metadatosCarpeta(ctx, token, req.CarpetaID)
-		if e != nil || !f.carpetaEn(conexion.CarpetaClientesID) || normalizarNombreCarpetaDrive(f.Nombre) != normalizarNombreCarpetaDrive(c.Nombre) {
-			ResponderError(w, 400, "carpeta_invalida", "Elige la carpeta del cliente dentro de la raíz de Drive del equipo.")
-			return
-		}
-		actual, err = a.guardarCarpetaCliente(ctx, c, f.ID)
-	}
+	actual, err := a.guardarCarpetaCliente(r.Context(), c, req.CarpetaID)
 	if err != nil {
 		responderFalloDrive(w, err)
 		return
