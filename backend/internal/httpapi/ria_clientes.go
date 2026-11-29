@@ -40,9 +40,20 @@ func clientesMencionadosRIA(pregunta string, clientes []*store.Cliente) []*store
 	var encontrados []*store.Cliente
 	for _, c := range orden {
 		nombre := normalizarClienteRIA(c.Nombre)
-		if nombre != "" && strings.Contains(p, " "+nombre+" ") {
+		if nombre == "" {
+			continue
+		}
+		// También acepta el nombre pegado ("villagrande" = "Villa Grande").
+		pegado := strings.ReplaceAll(nombre, " ", "")
+		var hallado string
+		if strings.Contains(p, " "+nombre+" ") {
+			hallado = nombre
+		} else if pegado != nombre && strings.Contains(p, " "+pegado+" ") {
+			hallado = pegado
+		}
+		if hallado != "" {
 			encontrados = append(encontrados, c)
-			p = strings.ReplaceAll(p, " "+nombre+" ", "   ")
+			p = strings.ReplaceAll(p, " "+hallado+" ", "   ")
 			if len(encontrados) == 3 {
 				break
 			}

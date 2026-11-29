@@ -68,3 +68,15 @@ func TestRIAFichaCreativaYAlcance(t *testing.T) {
 		t.Fatalf("El grupo debe conservar su alcance: %v %v", publico, e)
 	}
 }
+
+func TestRIAClienteNombrePegado(t *testing.T) {
+	clientes := []*store.Cliente{{ID: 1, Nombre: "Villa Grande"}, {ID: 2, Nombre: "El Tizón Dorado"}}
+	for _, q := range []string{"Hazme un guion para villagrande", "guion para Villa Grande", "un guion de eltizondorado"} {
+		if got := clientesMencionadosRIA(q, clientes); len(got) != 1 {
+			t.Fatalf("%q: esperaba 1 cliente, hubo %d", q, len(got))
+		}
+	}
+	if got := clientesMencionadosRIA("guion para la villa", clientes); len(got) != 0 {
+		t.Fatalf("no debía encontrar cliente, hubo %d", len(got))
+	}
+}

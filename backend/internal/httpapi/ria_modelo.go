@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+const modeloRIAPrincipal = "openrouter/particle-ai/particle-1:free"
 const modeloRIARespaldo = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 const baseNVIDIA = "https://integrate.api.nvidia.com/v1"
 
@@ -53,7 +54,7 @@ func modeloRIADesdeEntorno() riaModelo {
 		respaldo = modeloRIARespaldo
 	}
 	return riaModelo{
-		principal:    riaProveedor{base: strings.TrimSpace(os.Getenv("NINEROUTER_BASE_URL")), clave: strings.TrimSpace(os.Getenv("NINEROUTER_API_KEY")), modelo: "ag/claude-sonnet-5-5-low", espera: 25 * time.Second}, // Sonnet por 9router tarda ~10 s en el primer fragmento: con 6 s casi siempre caía al respaldo.
+		principal:    riaProveedor{base: strings.TrimSpace(os.Getenv("NINEROUTER_BASE_URL")), clave: strings.TrimSpace(os.Getenv("NINEROUTER_API_KEY")), modelo: modeloRIAPrincipal, espera: 25 * time.Second}, // Particle 1 por 9router, esfuerzo bajo (decisión de Juan, 29 nov). Solo el chat de RIA; audio sigue igual.
 		respaldo:     riaProveedor{base: baseNVIDIA, modelo: respaldo, nvidia: true, espera: 12 * time.Second},
 		clavesNVIDIA: unirClavesNVIDIA(os.Getenv("NVIDIA_API_KEYS"), os.Getenv("NVIDIA_API_KEY")),
 		cliente:      &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
