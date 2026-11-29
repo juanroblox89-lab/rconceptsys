@@ -21,6 +21,82 @@ func (s *SupabaseStore) TareasVencidas(ctx context.Context, ahora time.Time) ([]
 	return tareas, nil
 }
 
+func (s *SupabaseStore) TareasPendientesRecordatorios(ctx context.Context) (map[string][]*store.Tarea, error) {
+	q := url.Values{
+		"select":                {"id,titulo,asignado_a,estado,fecha_limite,hora_limite,entrega_limite_en,archivado_en,archivado_asignado_en,tipo_id,cliente_id,creada_en,tipos_trabajo(id,clave,nombre,especificaciones),clientes(id,nombre),asignado:perfiles!tareas_asignado_a_fkey!inner(id,estado)"},
+		"estado":                {"in.(pendiente,rechazada)"},
+		"asignado_a":            {"not.is.null"},
+		"archivado_en":          {"is.null"},
+		"archivado_asignado_en": {"is.null"},
+		"asignado.estado":       {"eq.aprobado"},
+		"order":                 {"asignado_a.asc,entrega_limite_en.asc.nullslast,id.asc"},
+	}
+	const pagina = 500
+	q.Set("limit", strconv.Itoa(pagina))
+	agrupadas := map[string][]*store.Tarea{}
+	for offset := 0; ; offset += pagina {
+		q.Set("offset", strconv.Itoa(offset))
+		var rows []dbTarea
+		if err := s.client.REST(ctx, "GET", "tareas", q, nil, "", &rows); err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			t := convertirTarea(&rows[i])
+			if t.AsignadoA == "" {
+				continue
+			}
+			agrupadas[t.AsignadoA] = append(agrupadas[t.AsignadoA], t)
+		}
+		if len(rows) < pagina {
+			break
+		}
+	}
+	return agrupadas, nil
+}
+
+func (s *SupabaseStore) ObtenerConfigRecordatorios(ctx context.Context) (store.ConfigRecordatorios, error) {
+	q := url.Values{
+		"id":     {"eq.1"},
+		"select": {"activo,intervalo_normal_min,umbral_urgente_min,intervalo_urgente_min,silencio_desde,silencio_hasta"},
+	}
+	var rows []store.ConfigRecordatorios
+	if err := s.client.REST(ctx, "GET", "recordatorios_configuracion", q, nil, "", &rows); err != nil {
+		return store.ConfigRecordatorios{}, err
+	}
+	if len(rows) == 0 {
+		return store.ConfigRecordatoriosDefecto(), nil
+	}
+	return rows[0], nil
+}
+
+func (s *SupabaseStore) GuardarConfigRecordatorios(ctx context.Context, actorID string, cfg store.ConfigRecordatorios) (store.ConfigRecordatorios, error) {
+	payload := map[string]any{
+		"id":                    1,
+		"activo":                cfg.Activo,
+		"intervalo_normal_min":  cfg.IntervaloNormalMin,
+		"umbral_urgente_min":    cfg.UmbralUrgenteMin,
+		"intervalo_urgente_min": cfg.IntervaloUrgenteMin,
+		"silencio_desde":        cfg.SilencioDesde,
+		"silencio_hasta":        cfg.SilencioHasta,
+		"actualizado_en":        time.Now().UTC().Format(time.RFC3339),
+	}
+	if actorID != "" {
+		payload["actualizado_por"] = actorID
+	}
+	q := url.Values{
+		"on_conflict": {"id"},
+		"select":      {"activo,intervalo_normal_min,umbral_urgente_min,intervalo_urgente_min,silencio_desde,silencio_hasta"},
+	}
+	var rows []store.ConfigRecordatorios
+	if err := s.client.REST(ctx, "POST", "recordatorios_configuracion", q, payload, "resolution=merge-duplicates,return=representation", &rows); err != nil {
+		return store.ConfigRecordatorios{}, err
+	}
+	if len(rows) == 0 {
+		return cfg, nil
+	}
+	return rows[0], nil
+}
+
 func (s *SupabaseStore) EncolarNotificacion(ctx context.Context, n store.Notificacion, clave string, ventana time.Duration) error {
 	return s.client.REST(ctx, "POST", "rpc/rc_encolar_notificacion", nil, map[string]any{"p_perfil": n.PerfilID, "p_tipo": n.Tipo, "p_titulo": n.Titulo, "p_cuerpo": n.Cuerpo, "p_url": n.URL, "p_clave": clave, "p_grupo": n.Grupo, "p_ventana_segundos": int(ventana / time.Second)}, "", nil)
 }

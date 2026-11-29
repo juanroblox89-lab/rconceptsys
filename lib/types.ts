@@ -534,6 +534,15 @@ export interface PreferenciasNotificaciones {
   silencio_hasta: string;
 }
 
+export interface ConfigRecordatorios {
+  activo: boolean;
+  intervalo_normal_min: number;
+  umbral_urgente_min: number;
+  intervalo_urgente_min: number;
+  silencio_desde: string;
+  silencio_hasta: string;
+}
+
 export interface HayMasEstadisticas {
   por_persona: boolean;
   por_cliente: boolean;

@@ -46,8 +46,31 @@ func (p PreferenciasNotificaciones) Silencia(tipo string) bool {
 	return false
 }
 
+type ConfigRecordatorios struct {
+	Activo              bool   `json:"activo"`
+	IntervaloNormalMin  int    `json:"intervalo_normal_min"`
+	UmbralUrgenteMin    int    `json:"umbral_urgente_min"`
+	IntervaloUrgenteMin int    `json:"intervalo_urgente_min"`
+	SilencioDesde       string `json:"silencio_desde"`
+	SilencioHasta       string `json:"silencio_hasta"`
+}
+
+func ConfigRecordatoriosDefecto() ConfigRecordatorios {
+	return ConfigRecordatorios{
+		Activo:              true,
+		IntervaloNormalMin:  60,
+		UmbralUrgenteMin:    120,
+		IntervaloUrgenteMin: 15,
+		SilencioDesde:       "22:00",
+		SilencioHasta:       "07:00",
+	}
+}
+
 type StoreNotificaciones interface {
 	TareasVencidas(ctx context.Context, ahora time.Time) ([]*Tarea, error)
+	TareasPendientesRecordatorios(ctx context.Context) (map[string][]*Tarea, error)
+	ObtenerConfigRecordatorios(ctx context.Context) (ConfigRecordatorios, error)
+	GuardarConfigRecordatorios(ctx context.Context, actorID string, cfg ConfigRecordatorios) (ConfigRecordatorios, error)
 	EncolarNotificacion(ctx context.Context, n Notificacion, clave string, ventana time.Duration) error
 	BandejaNotificaciones(ctx context.Context, perfil string) ([]Notificacion, int, error)
 	LeerNotificaciones(ctx context.Context, perfil string, id int64) error

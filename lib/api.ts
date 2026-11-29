@@ -28,6 +28,7 @@ import {
   PushEstado,
   BandejaNotificaciones,
   PreferenciasNotificaciones,
+  ConfigRecordatorios,
   MetodoEntrega,
   TipoElementoEntrega,
   Publicacion,
@@ -328,6 +329,8 @@ export const api = {
   leerNotificaciones: (id?: number) => fetchApi<{ mensaje: string }>(id ? `/api/notificaciones/${id}/leida` : '/api/notificaciones/leidas', { method: 'POST' }),
   getPreferenciasNotificaciones: () => fetchApi<PreferenciasNotificaciones>('/api/notificaciones/preferencias'),
   guardarPreferenciasNotificaciones: (datos: PreferenciasNotificaciones) => fetchApi<PreferenciasNotificaciones>('/api/notificaciones/preferencias', { method: 'PUT', body: JSON.stringify(datos) }),
+  adminGetRecordatorios: () => fetchApi<ConfigRecordatorios>('/api/admin/recordatorios', { cache: 'no-store' }),
+  adminGuardarRecordatorios: (datos: ConfigRecordatorios) => fetchApi<ConfigRecordatorios>('/api/admin/recordatorios', { method: 'PUT', body: JSON.stringify(datos) }),
 
   // F5: avisos push
   getPushClave: () => fetchApi<{ configurado: boolean; clave: string }>('/api/push/clave'),

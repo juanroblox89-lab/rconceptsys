@@ -12,5 +12,7 @@ export const tiposAviso = {
   "entrega-devuelta": "Entrega devuelta",
   "vence-manana": "Vence mañana",
   "vencio": "Trabajo vencido",
+  "recordatorio-pendiente": "Recordatorio de pendientes",
+  "recordatorio-urgente": "Recordatorio urgente",
   "solicitud": "Solicitud para unirse",
 } as const;

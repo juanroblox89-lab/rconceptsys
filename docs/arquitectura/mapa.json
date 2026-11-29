@@ -1,5 +1,5 @@
 {
-  "generado_en": "2026-11-29T15:25:57.354Z",
+  "generado_en": "2026-11-29T19:25:45.820Z",
   "version": "1.0",
   "modulos": [
     {
@@ -972,6 +972,20 @@
     },
     {
       "metodo": "GET",
+      "ruta": "/api/admin/recordatorios",
+      "handler": "backend/internal/httpapi/recordatorios.go:handleAdminRecordatorios",
+      "archivo_funcion": "backend/internal/httpapi/recordatorios.go:handleAdminRecordatorios",
+      "auth": "solo_admin"
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/api/admin/recordatorios",
+      "handler": "backend/internal/httpapi/recordatorios.go:handleAdminRecordatorios",
+      "archivo_funcion": "backend/internal/httpapi/recordatorios.go:handleAdminRecordatorios",
+      "auth": "solo_admin"
+    },
+    {
+      "metodo": "GET",
       "ruta": "/api/cron/notificaciones",
       "handler": "backend/internal/httpapi/notificaciones.go:handleCronNotificaciones",
       "archivo_funcion": "backend/internal/httpapi/notificaciones.go:handleCronNotificaciones",
@@ -1517,6 +1531,21 @@
         "tarea_id",
         "creada_en"
       ]
+    },
+    {
+      "nombre": "recordatorios_configuracion",
+      "migracion": "037_recordatorios_pendientes.sql",
+      "numero_migracion": 37,
+      "columnas_principales": [
+        "activo",
+        "intervalo_normal_min",
+        "umbral_urgente_min",
+        "intervalo_urgente_min",
+        "silencio_desde",
+        "silencio_hasta",
+        "actualizado_en",
+        "actualizado_por"
+      ]
     }
   ],
   "variables_entorno": [
@@ -1974,20 +2003,25 @@
         {
           "orden": 3,
           "archivo_funcion": "backend/internal/httpapi/notificaciones.go:handleCronNotificaciones",
-          "descripcion": "GET /api/cron/notificaciones verifica CRON_SECRET, llama enviarColaNotificaciones"
+          "descripcion": "GET /api/cron/notificaciones verifica CRON_SECRET y ejecuta vencimientos, recordatorios pendientes, Drive, cola push y limpieza con tope de 7 s por paso"
         },
         {
           "orden": 4,
-          "archivo_funcion": "backend/internal/httpapi/notificaciones.go:enviarColaNotificaciones",
-          "descripcion": "Mismo flujo de envío que el inmediato: reclama, cifra, envía, registra entrega"
+          "archivo_funcion": "backend/internal/httpapi/recordatorios.go:encolarRecordatoriosPendientes",
+          "descripcion": "Encola recordatorios urgentes (cada 15 min si vence en <= 2 h) o normales (cada 1 h fuera de silencio) deduplicados por franja en Bogotá"
         },
         {
           "orden": 5,
+          "archivo_funcion": "backend/internal/httpapi/notificaciones.go:enviarColaNotificaciones",
+          "descripcion": "Mismo flujo de envío que el inmediato: reclama, cifra, envía, registra entrega; menciones y recordatorios urgentes ignoran horario de silencio"
+        },
+        {
+          "orden": 6,
           "archivo_funcion": "backend/internal/store/notificaciones.go:ResolverNotificacion",
           "descripcion": "Interfaz store: marca finalizada_en o reprograma disponible_en según resultado"
         },
         {
-          "orden": 6,
+          "orden": 7,
           "archivo_funcion": "backend/internal/supa/notificaciones.go:ResolverNotificacion",
           "descripcion": "PATCH notificaciones con bloqueo_hasta=NULL y finalizada_en=now() o disponible_en=siguiente"
         }
@@ -3121,6 +3155,43 @@
           "descripcion": "Muestra la identidad en la opción elegida y en la lista."
         }
       ]
+    },
+    {
+      "id": "recordatorios-pendientes",
+      "nombre": "Recordatorios push de trabajos pendientes",
+      "descripcion": "Recordatorio cada 1 h para pendientes (fuera de silencio 22:00-07:00 Bogotá) y cada 15 min cuando algún plazo vence en <= 2 h, configurable por admin y silenciable por usuario.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/migrations/037_recordatorios_pendientes.sql",
+          "descripcion": "Tabla singleton recordatorios_configuracion con RLS de lectura para admin y escritura backend, más índice parcial de tareas pendientes activas."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/recordatorios.go:handleAdminRecordatorios",
+          "descripcion": "GET/PUT /api/admin/recordatorios valida y guarda activación, intervalo normal, umbral urgente, intervalo urgente y horario de silencio."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/supa/notificaciones.go:TareasPendientesRecordatorios",
+          "descripcion": "Consulta eficiente de trabajos pendientes/devueltos no archivados de miembros aprobados, agrupados por perfil."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "backend/internal/httpapi/recordatorios.go:encolarRecordatoriosPendientes",
+          "descripcion": "Evalúa urgentes y normales con reloj Bogotá, excluye vencidas y encola con clave determinística por franja sin duplicados."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "components/RecordatoriosConfiguracion.tsx:RecordatoriosConfiguracion",
+          "descripcion": "Sección de Configuración para admin con ajustes de frecuencia, umbral y horario de silencio."
+        },
+        {
+          "orden": 6,
+          "archivo_funcion": "app/(app)/configuracion/page.tsx:ConfiguracionPage",
+          "descripcion": "Preferencias personales para silenciar recordatorios normales o urgentes con aviso de recomendación."
+        }
+      ]
     }
   ],
   "reglas_proyecto": [
@@ -3220,5 +3291,5 @@
       "docs/ria/configuracion-nvidia.md"
     ]
   },
-  "commit_hash": "3ddc22e4b89fb41a20371abcf5b44bb7f1434995"
+  "commit_hash": "cec5a420eb25dd9bfa0f635c8f729904b08c596c"
 }

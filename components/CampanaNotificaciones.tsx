@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  AlarmClock,
   AlertTriangle,
   Ban,
   Bell,
   Briefcase,
   CheckCheck,
   CheckCircle2,
+  Clock,
   FolderOpen,
   MessageSquare,
   PackageCheck,
@@ -42,6 +44,10 @@ function estiloAviso(tipo: string): { tono: TonoAviso; Icono: LucideIcon; etique
     case "vencio":
     case "vence-manana":
       return { tono: "aviso", Icono: AlertTriangle, etiqueta };
+    case "recordatorio-urgente":
+      return { tono: "aviso", Icono: AlarmClock, etiqueta };
+    case "recordatorio-pendiente":
+      return { tono: "acento", Icono: Clock, etiqueta };
     case "entrega-aprobada":
       return { tono: "exito", Icono: CheckCircle2, etiqueta };
     case "entrega-hecha":
