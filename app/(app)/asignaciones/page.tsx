@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, CircleAlert, Filter, Plus } from "lucide-react";
 import { Boton } from "@/components/ui/Boton";
+import { BotonArchivoTrabajo } from "@/components/AccionesDiciembre";
 import { FilaTrabajo, trabajoVencido } from "@/components/FilaTrabajo";
 import flujo from "@/components/FlujoTrabajo.module.css";
 import { api } from "@/lib/api";
@@ -17,6 +18,7 @@ import styles from "./asignaciones.module.css";
 export default function AsignacionesPage() {
   const router = useRouter();
   const [yo, setYo] = useState<Perfil | null>(null);
+  const [archivadas, setArchivadas] = useState(false);
   const [asignaciones, setAsignaciones] = useState<AsignacionResumen[]>([]);
   const [miembros, setMiembros] = useState<Perfil[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -42,10 +44,10 @@ export default function AsignacionesPage() {
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const consulta: { persona?: string; estado?: string; desde?: string; hasta?: string } = {};
+      const consulta: { persona?: string; estado?: string; desde?: string; hasta?: string; archivadas?: boolean } = { archivadas };
       if (persona) consulta.persona = persona;
       if (estado && estado !== "vencida") consulta.estado = estado;
-      else if (estado === "vencida") consulta.estado = "pendiente";
+
       if (desde) consulta.desde = desde;
       if (hasta) consulta.hasta = hasta;
       const res = await api.adminGetAsignaciones(consulta);
@@ -57,7 +59,7 @@ export default function AsignacionesPage() {
     } finally {
       setCargando(false);
     }
-  }, [persona, estado, desde, hasta]);
+  }, [persona, estado, desde, hasta, archivadas]);
 
   useEffect(() => {
     let activo = true;
@@ -107,7 +109,7 @@ export default function AsignacionesPage() {
 
   return (
     <div className={styles.pagina}>
-      <CabeceraPagina titulo="Trabajos" detalle={<>{cargando ? "Cargando…" : `${visibles.length} ${visibles.length === 1 ? "asignación" : "asignaciones"}`}{conteo.vencida > 0 ? ` · ${conteo.vencida} vencida${conteo.vencida === 1 ? "" : "s"}` : ""}</>} acciones={<><Boton onClick={() => router.push("/trabajos/nuevo?desde=asignaciones")} disabled={!yo}><Plus size={16} aria-hidden="true" /> Asignar trabajo</Boton><Boton variante="secundario" onClick={() => setFiltrosAbiertos(v => !v)} aria-expanded={filtrosAbiertos}><Filter size={14} aria-hidden="true" /> Filtros</Boton></>} />
+      <CabeceraPagina titulo="Trabajos" detalle={<>{cargando ? "Cargando…" : `${visibles.length} ${visibles.length === 1 ? "asignación" : "asignaciones"}`}{conteo.vencida > 0 ? ` · ${conteo.vencida} vencida${conteo.vencida === 1 ? "" : "s"}` : ""}</>} acciones={<><Boton onClick={() => router.push("/trabajos/nuevo?desde=asignaciones")} disabled={!yo}><Plus size={16} aria-hidden="true" /> Asignar trabajo</Boton><Boton variante="secundario" onClick={() => setFiltrosAbiertos(v => !v)} aria-expanded={filtrosAbiertos}><Filter size={14} aria-hidden="true" /> Filtros</Boton><Boton variante="secundario" aria-pressed={archivadas} onClick={() => { setEstado(""); setArchivadas(v => !v); }}>{archivadas ? "Ver trabajos activos" : "Archivados"}</Boton></>} />
 
       <div className={`${styles.filtros} ${filtrosAbiertos ? styles.filtrosAbiertos : ""}`}>
         <div className={styles.campo}>
@@ -165,13 +167,13 @@ export default function AsignacionesPage() {
           <p>
             {hayFiltros
               ? "Ninguna asignación coincide con esos filtros."
-              : "Sin asignaciones."}
+              : archivadas ? "Sin trabajos archivados." : "Sin asignaciones."}
           </p>
         </div>
       ) : (
         <ul className={flujo.listaTrabajos}>
           {visibles.map(({ tarea, novedad }) => <FilaTrabajo key={tarea.id} tarea={tarea} novedad={novedad} origen="asignaciones"
-            id={`trabajo-${tarea.id}`} resaltado={destino === String(tarea.id)} />)}
+            id={`trabajo-${tarea.id}`} resaltado={destino === String(tarea.id)} accion={<BotonArchivoTrabajo tarea={tarea} admin onCambio={() => setAsignaciones(prev => prev.filter(a => a.tarea.id !== tarea.id))} />} />)}
         </ul>
       )}
     </div>

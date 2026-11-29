@@ -13,7 +13,6 @@ const tipo = { id: 1, clave: 'edicion', nombre: 'Edición de video', precio: 125
 const drive = 'https://drive.google.com/drive/folders/estudionorte';
 const cliente = { id: 1, nombre: 'Estudio Norte', activo: true, drive_url: drive, drive_carpeta_id: 'estudionorte' };
 const tarea = { id: 17, titulo: 'Edición del rodaje', descripcion: 'Revisa el color y monta la entrevista.', estado: 'pendiente', asignado: miembro, asignado_a: miembro.id, cliente, cliente_id: 1, tipo, tipo_id: 1, creada_en: '2026-11-24T12:00:00Z', fecha_limite: '2026-11-30' };
-const corte = { id: 12, periodo: 'quincena', desde: '2026-11-01', hasta: '2026-11-15', estado: 'cerrado', total: 180000, lineas: [{ perfil_id: miembro.id, perfil: miembro, total: 180000, tareas: 2 }] };
 const idImagen = 'a'.repeat(32) + '.png';
 const mensajes = '1. Abre **/personalizacion** para cambiar el tema.\n2. Usa `/tareas` para consultar tus entregas.\n3. Ajusta avisos en /configuracion.\n\nSección de administración: /admin. Ejemplo de código: `RConcept`. Ruta no válida: /tareas/inventada.';
 const cssCompleta = `[data-rc-shell] { height: auto!important; min-height:100dvh; overflow: visible!important; } main, main > [data-rc-entrada] { height:auto!important; overflow:visible!important; } html[data-rc-tema=glass] body { position:relative } html[data-rc-tema=glass] body::before, html[data-rc-tema=glass] body::after { position:absolute!important }`;
@@ -31,7 +30,7 @@ try {
       console.log(`F11 ${width} ${modo}`);
       const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: modo === 'claro' ? 'light' : 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' });
       try {
-        let perfil = admin, cortes = 'datos', posts = 0;
+        let perfil = admin, posts = 0;
         let apariencia = { tema: 'glass', modo, movimiento: 'sistema', contraste: false, oscurecido: 22, imagen: idImagen, fondo_nombre: 'Montañas.png', fondo_bytes: png.length };
         let prefs = { tipos_silenciados: [], silenciar_chat: false, silencio_desde: '', silencio_hasta: '' };
         let historial = [];
@@ -57,7 +56,6 @@ try {
             return route.fulfill({ contentType: 'text/event-stream', body: `event: delta\ndata: ${JSON.stringify({ texto: mensajes })}\n\nevent: fin\ndata: ${JSON.stringify(respuesta)}\n\n` });
           }
           if (p === '/api/ria') return json(historial);
-          if (p === '/api/admin/cortes') return cortes === 'error' ? json({ error: { mensaje: 'Error de prueba' } }, 500) : json(cortes === 'datos' ? [corte] : []);
           if (p === '/api/admin/miembros' || p === '/api/equipo') return json([miembro]);
           if (p === '/api/admin/roles') return json([rol]);
           if (p === '/api/admin/trabajos') return json([tipo]);
@@ -128,15 +126,7 @@ try {
           await page.getByRole('button', { name: 'Ver pestañas anteriores' }).waitFor();
         }
         await captura('04-gestion-glass', true);
-        await tab('Cortes').click(); await page.getByText('Lina Torres', { exact: true }).filter({visible:true}).last().waitFor();
-        await captura('05-cortes-con-datos');
-        cortes = 'vacio'; await tab('Trabajos').click(); await tab('Cortes').click();
-        await page.getByText('Sin cortes.', { exact: true }).waitFor(); assert.equal(await page.locator('main').getByRole('alert').count(), 0);
-        await captura('06-cortes-vacio');
-        cortes = 'error'; await tab('Trabajos').click(); await tab('Cortes').click();
-        await page.getByRole('alert').getByText('No se pudieron cargar los cortes.').waitFor();
-        assert.equal(await page.getByText('Sin cortes.', { exact: true }).count(), 0);
-        cortes = 'vacio'; await page.getByRole('button', { name: 'Reintentar' }).click(); await page.getByText('Sin cortes.').waitFor();
+        assert.equal(await tab('Cortes').count(), 0);
         await tab('Estadísticas').click(); await page.getByRole('combobox', { name: 'Agrupar por' }).waitFor(); await controles('estadísticas');
         await goto('/personalizacion');
         await page.getByText('Montañas.png', { exact: true }).waitFor();

@@ -12,7 +12,5 @@ export const tiposAviso = {
   "entrega-devuelta": "Entrega devuelta",
   "vence-manana": "Vence mañana",
   "vencio": "Trabajo vencido",
-  "corte-listo": "Corte listo",
-  "corte-pagado": "Corte pagado",
   "solicitud": "Solicitud para unirse",
 } as const;

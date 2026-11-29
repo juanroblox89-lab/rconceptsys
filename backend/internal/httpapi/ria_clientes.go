@@ -1,0 +1,136 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+	"rconceptsys/backend/internal/store"
+)
+
+const riaInstruccionGuiones = "Para un guion de video, propone duración objetivo, gancho en los primeros 3 segundos, desarrollo por escenas o tomas con voz y texto en pantalla, y cierre con un llamado a la acción. Ajusta el tono al negocio y al público del cliente. No inventes datos ni promesas de la marca. Si falta un dato creativo, presenta la idea como propuesta."
+
+func normalizarClienteRIA(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			return ' '
+		}
+		return unicode.ToLower(r)
+	}, norm.NFD.String(s))
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func pideGuionRIA(pregunta string) bool {
+	p := " " + normalizarClienteRIA(pregunta) + " "
+	return strings.Contains(p, " guion ") || strings.Contains(p, " guiones ") || strings.Contains(p, " guionizar ")
+}
+
+func clientesMencionadosRIA(pregunta string, clientes []*store.Cliente) []*store.Cliente {
+	p := " " + normalizarClienteRIA(pregunta) + " "
+	orden := slices.Clone(clientes)
+	slices.SortStableFunc(orden, func(a, b *store.Cliente) int {
+		return len(normalizarClienteRIA(b.Nombre)) - len(normalizarClienteRIA(a.Nombre))
+	})
+	var encontrados []*store.Cliente
+	for _, c := range orden {
+		nombre := normalizarClienteRIA(c.Nombre)
+		if nombre != "" && strings.Contains(p, " "+nombre+" ") {
+			encontrados = append(encontrados, c)
+			p = strings.ReplaceAll(p, " "+nombre+" ", "   ")
+			if len(encontrados) == 3 {
+				break
+			}
+		}
+	}
+	return encontrados
+}
+
+func preguntarClienteRIA(clientes []*store.Cliente) string {
+	if len(clientes) == 0 {
+		return "¿Para qué cliente? No hay clientes disponibles en tu directorio."
+	}
+	nombres := make([]string, 0, min(15, len(clientes)))
+	for _, c := range clientes[:min(15, len(clientes))] {
+		nombres = append(nombres, recortar(c.Nombre, 65))
+	}
+	lista := strings.Join(nombres, ", ")
+	if len(clientes) > len(nombres) {
+		lista += fmt.Sprintf(" y %d más en el directorio", len(clientes)-len(nombres))
+	}
+	return "¿Para qué cliente? Puedes elegir entre: " + lista + "."
+}
+
+func (a *API) clientesRIA(ctx context.Context, p *store.Perfil, pregunta string, publico bool) (fichas []map[string]any, aclaracion string, err error) {
+	// En el grupo la respuesta es pública, incluso si la solicita un admin.
+	// El directorio activo es común; nunca se incorpora historial de tareas en el grupo.
+	clientes, err := a.Store.ListarClientes(ctx, publico || !p.EsAdmin)
+	if err != nil {
+		return nil, "", err
+	}
+	mencionados := clientesMencionadosRIA(pregunta, clientes)
+	if len(mencionados) == 0 && pideGuionRIA(pregunta) {
+		return nil, preguntarClienteRIA(clientes), nil
+	}
+	for _, c := range mencionados {
+		ficha := map[string]any{"nombre": recortar(c.Nombre, 80)}
+		if c.Descripcion != nil {
+			ficha["negocio"] = recortar(*c.Descripcion, 500)
+		}
+		if publico {
+			if d, ok := ficha["negocio"].(string); ok {
+				ficha["negocio"] = textoRIAGrupo(d, 500)
+			}
+			ficha["nombre"] = textoRIAGrupo(c.Nombre, 80)
+			fichas = append(fichas, ficha)
+			continue
+		}
+		if c.Notas != nil {
+			ficha["notas"] = recortar(*c.Notas, 600)
+		}
+		redes := []string{}
+		for _, red := range c.Redes[:min(len(c.Redes), 8)] {
+			redes = append(redes, recortar(red, 180))
+		}
+		ficha["redes"] = redes
+		filtro := store.FiltroTareas{ClienteID: &c.ID, IncluirArchivadas: true, Limite: 15 / len(mencionados)}
+		if !p.EsAdmin {
+			filtro.AsignadoA = &p.ID
+		}
+		tareas, e := a.Store.ListarTareas(ctx, filtro)
+		if e != nil {
+			return nil, "", e
+		}
+		historial := []map[string]any{}
+		tipos := []string{}
+		for _, t := range tareas {
+			if !p.EsAdmin && t.AsignadoA != p.ID {
+				continue
+			}
+			fila := map[string]any{"titulo": recortar(t.Titulo, 150), "estado": t.Estado}
+			if t.Descripcion != nil {
+				fila["descripcion"] = recortar(*t.Descripcion, 350)
+			}
+			if t.Guion != "" {
+				fila["guion_extracto"] = extractoGuionRIA(t.Guion)
+			}
+			if t.Tipo != nil {
+				nombre := recortar(t.Tipo.Nombre, 80)
+				fila["tipo"] = nombre
+				if !slices.Contains(tipos, nombre) {
+					tipos = append(tipos, nombre)
+				}
+			}
+			historial = append(historial, fila)
+		}
+		ficha["tipos_trabajo"] = tipos
+		ficha["trabajos_recientes"] = historial
+		fichas = append(fichas, ficha)
+	}
+	return fichas, "", nil
+}

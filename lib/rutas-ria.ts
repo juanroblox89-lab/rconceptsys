@@ -10,7 +10,7 @@ export type RutaRIA = {
 
 const rutas: RutaRIA[] = [
   { href: "/tareas", descripcion: "Consulta, entrega o revisa tareas." },
-  { href: "/factura", descripcion: "Consulta tus cortes y pagos.", workerOnly: true },
+  { href: "/factura", descripcion: "Consulta tu factura y tus pagos.", workerOnly: true },
   { href: "/configuracion", descripcion: "Administra tus avisos y ajustes." },
   { href: "/perfil", descripcion: "Edita tu nombre, foto y celular." },
   { href: "/personalizacion", descripcion: "Cambia el tema, los colores y el fondo." },
@@ -18,7 +18,7 @@ const rutas: RutaRIA[] = [
   { href: "/trabajos/nuevo", descripcion: "Asigna un trabajo al equipo.", adminOnly: true },
   { href: "/clientes", descripcion: "Consulta el directorio de clientes." },
   { href: "/clientes/nuevo", descripcion: "Crea la ficha de un cliente.", adminOnly: true },
-  { href: "/admin", alias: ["/gestion"], descripcion: "Abre Gestión: equipo, Drive y cortes.", adminOnly: true },
+  { href: "/admin", alias: ["/gestion"], descripcion: "Abre Gestión: equipo, Drive y facturas.", adminOnly: true },
   { href: "/equipo", descripcion: "Consulta el directorio del equipo." },
   { href: "/ria", descripcion: "Abre tu conversación privada con RIA." },
   { href: "/", descripcion: "Abre el chat del equipo." },

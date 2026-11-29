@@ -800,6 +800,7 @@ func (m *MemoryStore) clonarClienteLocked(c *Cliente) *Cliente {
 		return nil
 	}
 	cp := *c
+	cp.Redes = append([]string(nil), c.Redes...)
 	cp.DriveReferencias = append([]ReferenciaDrive{}, ReferenciasDeCliente(c.DriveReferencias, c.DriveReferenciaID, c.DriveReferenciaNombre, c.DriveReferenciaURL)...)
 	return &cp
 }
@@ -810,7 +811,7 @@ func (m *MemoryStore) ListarClientes(ctx context.Context, soloActivos bool) ([]*
 
 	var res []*Cliente
 	for _, c := range m.clientes {
-		if soloActivos && !c.Activo {
+		if c.EliminadoEn != nil || (soloActivos && !c.Activo) {
 			continue
 		}
 		res = append(res, m.clonarClienteLocked(c))
@@ -826,7 +827,7 @@ func (m *MemoryStore) ObtenerClientePorID(ctx context.Context, id int) (*Cliente
 	defer m.mu.RUnlock()
 
 	c, ok := m.clientes[id]
-	if !ok {
+	if !ok || c.EliminadoEn != nil {
 		return nil, ErrNotFound
 	}
 	return m.clonarClienteLocked(c), nil
@@ -842,7 +843,7 @@ func (m *MemoryStore) CrearCliente(ctx context.Context, nombre string) (*Cliente
 	}
 
 	for _, c := range m.clientes {
-		if strings.EqualFold(c.Nombre, nombreLimpio) {
+		if c.EliminadoEn == nil && strings.EqualFold(c.Nombre, nombreLimpio) {
 			return nil, fmt.Errorf("%w: ya existe un cliente con ese nombre", ErrConflict)
 		}
 	}
@@ -865,7 +866,7 @@ func (m *MemoryStore) ActualizarCliente(ctx context.Context, id int, campos map[
 	defer m.mu.Unlock()
 
 	c, ok := m.clientes[id]
-	if !ok {
+	if !ok || c.EliminadoEn != nil {
 		return nil, ErrNotFound
 	}
 
@@ -876,7 +877,7 @@ func (m *MemoryStore) ActualizarCliente(ctx context.Context, id int, campos map[
 				return nil, fmt.Errorf("%w: el nombre del cliente debe tener entre 1 y 80 caracteres", ErrValidation)
 			}
 			for otherID, other := range m.clientes {
-				if otherID != id && strings.EqualFold(other.Nombre, sLimpio) {
+				if otherID != id && other.EliminadoEn == nil && strings.EqualFold(other.Nombre, sLimpio) {
 					return nil, fmt.Errorf("%w: ya existe un cliente con ese nombre", ErrConflict)
 				}
 			}
@@ -930,6 +931,15 @@ func (m *MemoryStore) ActualizarCliente(ctx context.Context, id int, campos map[
 		}
 	}
 
+	if v, exists := campos["descripcion"]; exists {
+		c.Descripcion = nil
+		if x, ok := v.(string); ok && x != "" {
+			c.Descripcion = &x
+		}
+	}
+	if v, ok := campos["redes"].([]string); ok {
+		c.Redes = append([]string(nil), v...)
+	}
 	if v, exists := campos["notas"]; exists {
 		if s, ok := v.(string); ok {
 			sLimpio := strings.TrimSpace(s)
@@ -978,6 +988,8 @@ func (m *MemoryStore) clonarTareaLocked(t *Tarea) *Tarea {
 		return nil
 	}
 	cp := *t
+	cp.EntregaLimiteEn = t.PlazoEntrega()
+	cp.Publicaciones = append([]Publicacion(nil), t.Publicaciones...)
 	cp.EntregaDrive = append([]ReferenciaDriveTrabajo(nil), t.EntregaDrive...)
 	if t.DriveReferencias != nil {
 		cp.DriveReferencias = append([]ReferenciaDriveTrabajo{}, t.DriveReferencias...)
@@ -1125,6 +1137,11 @@ func (m *MemoryStore) CrearTarea(ctx context.Context, t *Tarea) (*Tarea, error) 
 		return nil, ErrValidation
 	}
 
+	if t.ClienteID != nil {
+		if c := m.clientes[*t.ClienteID]; c != nil && c.EliminadoEn != nil {
+			return nil, ErrClienteEliminado
+		}
+	}
 	id := m.nextTareaID
 	m.nextTareaID++
 
@@ -1146,6 +1163,7 @@ func (m *MemoryStore) CrearTarea(ctx context.Context, t *Tarea) (*Tarea, error) 
 		AsignadorID:     &t.CreadoPor,
 		Estado:          estado,
 		FechaLimite:     t.FechaLimite,
+		HoraLimite:      t.HoraLimite,
 		Cantidad:        t.Cantidad,
 		DriveCarpetaID:  t.DriveCarpetaID,
 		DriveCarpetaURL: t.DriveCarpetaURL,
@@ -1153,6 +1171,9 @@ func (m *MemoryStore) CrearTarea(ctx context.Context, t *Tarea) (*Tarea, error) 
 	}
 	if t.DriveReferencias != nil {
 		nueva.DriveReferencias = append([]ReferenciaDriveTrabajo{}, t.DriveReferencias...)
+	}
+	if nueva.HoraLimite == "" {
+		nueva.HoraLimite = HoraLimitePredeterminada
 	}
 	m.tareas[id] = nueva
 	return m.clonarTareaLocked(nueva), nil
@@ -1175,6 +1196,13 @@ func (m *MemoryStore) ListarTareas(ctx context.Context, filtro FiltroTareas) ([]
 
 	var res []*Tarea
 	for _, t := range m.tareas {
+		archivada := t.ArchivadoEn != nil
+		if filtro.ArchivoPersonal {
+			archivada = t.ArchivadoAsignadoEn != nil
+		}
+		if !filtro.IncluirArchivadas && archivada != filtro.SoloArchivadas {
+			continue
+		}
 		if filtro.Estado != nil && t.Estado != *filtro.Estado {
 			continue
 		}
@@ -1199,6 +1227,9 @@ func (m *MemoryStore) ListarTareas(ctx context.Context, filtro FiltroTareas) ([]
 		}
 		return res[i].CreadaEn.After(res[j].CreadaEn)
 	})
+	if filtro.Limite > 0 && len(res) > filtro.Limite {
+		res = res[:filtro.Limite]
+	}
 	return res, nil
 }
 
@@ -1208,7 +1239,7 @@ func (m *MemoryStore) ContarTareasPorRevisar(ctx context.Context) (int, error) {
 
 	count := 0
 	for _, t := range m.tareas {
-		if t.Estado == EstadoTareaHecha {
+		if t.Estado == EstadoTareaHecha && t.ArchivadoEn == nil {
 			count++
 		}
 	}
@@ -1239,6 +1270,9 @@ func (m *MemoryStore) EntregarTarea(ctx context.Context, id int64, asignadoID st
 	}
 
 	tipo := m.tiposTrabajo[t.TipoID]
+	if entrada.Publicaciones != nil && !TipoVideo(tipo) {
+		return nil, ErrValidation
+	}
 	if tipo != nil && tipo.Unidad == "minuto" {
 		if entrada.Cantidad == nil || *entrada.Cantidad < 1 || *entrada.Cantidad > 1440 {
 			return nil, fmt.Errorf("%w: los minutos deben estar entre 1 y 1440", ErrValidation)
@@ -1322,6 +1356,9 @@ func (m *MemoryStore) EntregarTarea(ctx context.Context, id int64, asignadoID st
 	t.EntregaTipo = tipoEntregaLimpio
 
 	ahora := time.Now()
+	if entrada.Publicaciones != nil {
+		t.Publicaciones = append([]Publicacion{}, entrada.Publicaciones...)
+	}
 	t.Estado = EstadoTareaHecha
 	t.HechaEn = &ahora
 	t.MotivoRechazo = nil // Se limpia motivo al volver a entregar
@@ -1406,6 +1443,11 @@ func (m *MemoryStore) RevertirEntregaTarea(ctx context.Context, id int64, asigna
 	if !ok {
 		return nil, ErrNotFound
 	}
+	if t.ClienteID != nil {
+		if c := m.clientes[*t.ClienteID]; c != nil && c.EliminadoEn != nil {
+			return nil, ErrClienteEliminado
+		}
+	}
 	if t.AsignadoA != asignadoID {
 		return nil, ErrForbidden
 	}
@@ -1457,6 +1499,7 @@ func (m *MemoryStore) RevertirEntregaTarea(ctx context.Context, id int64, asigna
 		m.entregasTareas[id] = append(m.entregasTareas[id], retirada)
 	}
 
+	t.ArchivadoEn, t.ArchivadoAsignadoEn = nil, nil
 	t.Estado = EstadoTareaPendiente
 	t.HechaEn = nil
 	t.MetodoEntrega = nil
@@ -1573,7 +1616,7 @@ func (m *MemoryStore) AceptarTarea(ctx context.Context, id int64, adminID string
 	return m.clonarTareaLocked(t), nil
 }
 
-func (m *MemoryStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string) (*Tarea, error) {
+func (m *MemoryStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string, plazo ...string) (*Tarea, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -1588,6 +1631,11 @@ func (m *MemoryStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID s
 	t, ok := m.tareas[id]
 	if !ok {
 		return nil, ErrNotFound
+	}
+	if t.ClienteID != nil {
+		if c := m.clientes[*t.ClienteID]; c != nil && c.EliminadoEn != nil {
+			return nil, ErrClienteEliminado
+		}
 	}
 	if t.Estado != EstadoTareaAceptada {
 		return nil, ErrConflict
@@ -1631,6 +1679,7 @@ func (m *MemoryStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID s
 		h.EntregaDrive = t.EntregaDrive
 	})
 	// Se reabre la misma fila: el guion y las especificaciones siguen vigentes.
+	t.ArchivadoEn, t.ArchivadoAsignadoEn = nil, nil
 	t.Estado = EstadoTareaPendiente
 	t.CantidadAceptada, t.PrecioUnitarioCongelado, t.PrecioCongelado = nil, nil, nil
 	t.FacturaID, t.ResueltaEn, t.ResueltaPor, t.HechaEn = nil, nil, nil, nil
@@ -1640,6 +1689,10 @@ func (m *MemoryStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID s
 	if hoy := ahora.In(LocBogota).Format("2006-01-02"); t.FechaLimite != nil && *t.FechaLimite < hoy {
 		t.FechaLimite = &hoy
 	}
+	if len(plazo) == 2 {
+		t.FechaLimite, t.HoraLimite = &plazo[0], plazo[1]
+	}
+	t.ArchivadoEn, t.ArchivadoAsignadoEn = nil, nil
 	return m.clonarTareaLocked(t), nil
 }
 
@@ -1665,11 +1718,17 @@ func (m *MemoryStore) RechazarTareaConDetalle(ctx context.Context, id int64, adm
 	if !ok {
 		return nil, ErrNotFound
 	}
+	if t.ClienteID != nil {
+		if c := m.clientes[*t.ClienteID]; c != nil && c.EliminadoEn != nil {
+			return nil, ErrClienteEliminado
+		}
+	}
 	if t.Estado != EstadoTareaHecha {
 		return nil, fmt.Errorf("%w: solo se pueden rechazar tareas en estado hecha (estado actual: %s)", ErrConflict, t.Estado)
 	}
 
 	ahora := time.Now()
+	t.ArchivadoEn, t.ArchivadoAsignadoEn = nil, nil
 	t.Estado = EstadoTareaRechazada
 	t.MotivoRechazo = &motivoLimpio
 	t.ResueltaEn = &ahora

@@ -16,7 +16,6 @@ import {
   BarChart2,
   Users2,
   Calendar,
-  Wallet,
   Building2,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -46,7 +45,6 @@ import { GraficaLinea, GraficaBarras } from "@/components/ui/graficos";
 import { usePerfilActual } from "@/components/AppShell";
 import { useCambiosSinGuardar } from "@/components/CambiosSinGuardar";
 import { AdminEquipo } from "@/components/admin/AdminEquipo";
-import { AdminCortes } from "@/components/admin/AdminCortes";
 import styles from "./admin.module.css";
 
 type PresetFechaAdmin = "hoy" | "7dias" | "este_mes" | "mes_pasado" | "este_ano" | "todo" | "personalizado";
@@ -513,7 +511,6 @@ function GestionAdmin() {
     { id: "clientes", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Users2 size={14} /> Clientes</span> },
     { id: "estadisticas", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><BarChart2 size={14} /> Estadísticas</span> },
     { id: "facturas", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Receipt size={14} /> Facturas</span> },
-    { id: "cortes", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Wallet size={14} /> Cortes</span> },
     { id: "equipo", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Building2 size={14} /> Equipo</span> },
     { id: "miembros", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Users size={14} /> Miembros</span> },
   ];
@@ -1036,7 +1033,6 @@ function GestionAdmin() {
           {/* ========================================================= */}
           {/* PESTAÑA F5: CORTES DE PAGO                                */}
           {/* ========================================================= */}
-          {pestanaActiva === "cortes" && <AdminCortes />}
 
           {/* ========================================================= */}
           {/* PESTAÑA F5: EQUIPO (barra derecha)                        */}

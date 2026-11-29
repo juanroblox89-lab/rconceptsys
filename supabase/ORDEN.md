@@ -26,6 +26,9 @@ No se aplicaron desde el agente. Partir de una base que ya tenga 001–011 aplic
 
 19. [`migrations/030_chat_whatsapp_y_retencion.sql`](migrations/030_chat_whatsapp_y_retencion.sql) — citas, envío atómico y retención de binarios. El número 027 solicitado ya pertenece a Pedido de nuevo. Aplicar después de 029 en una base aislada antes de desplegar. **No aplicada contra producción.**
 
+20. [`migrations/031_plazo_entrega.sql`](migrations/031_plazo_entrega.sql) — hora límite civil de Bogotá (18:00 para fechas existentes), instante calculado, columnas de archivo y compatibilidad con Pedir de nuevo. Aplicar después de 030.
+21. [`migrations/032_clientes_publicaciones_archivo.sql`](migrations/032_clientes_publicaciones_archivo.sql) — borrado suave, ficha creativa, enlaces de publicación y RPC privados para archivo y entrega. Aplicar después de 031, antes de desplegar. No aplicada a producción.
+
 ## Aplicación de 026 · RIA en el grupo
 
 1. Valida primero en una base de pruebas aislada con 001–025 aplicadas y datos sintéticos. En el SQL Editor del proyecto autorizado, ejecuta **el archivo completo** como rol de migraciones (o `psql -v ON_ERROR_STOP=1 -f supabase/migrations/026_ria_grupo.sql` desde una conexión autorizada). Es transaccional e idempotente; no lo ejecutes aquí ni sobre una base sin verificar.

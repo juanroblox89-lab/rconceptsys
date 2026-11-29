@@ -1,5 +1,5 @@
 {
-  "generado_en": "2026-11-28T12:25:14.633Z",
+  "generado_en": "2026-11-29T05:02:01.936Z",
   "version": "1.0",
   "modulos": [
     {
@@ -339,6 +339,27 @@
       "handler": "backend/internal/httpapi/handlers.go:handleGetTareas",
       "archivo_funcion": "backend/internal/httpapi/handlers.go:handleGetTareas",
       "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/api/tareas/{id}/archivo",
+      "handler": "backend/internal/httpapi/diciembre.go:handleArchivarTarea",
+      "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleArchivarTarea",
+      "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/api/tareas/{id}/publicaciones",
+      "handler": "backend/internal/httpapi/diciembre.go:handleGuardarPublicaciones",
+      "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleGuardarPublicaciones",
+      "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/api/admin/clientes/{id}",
+      "handler": "backend/internal/httpapi/diciembre.go:handleAdminEliminarCliente",
+      "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleAdminEliminarCliente",
+      "auth": "solo_admin"
     },
     {
       "metodo": "GET",
@@ -1417,6 +1438,16 @@
         "turno",
         "hasta"
       ]
+    },
+    {
+      "nombre": "tarea_publicaciones",
+      "migracion": "032_clientes_publicaciones_archivo.sql",
+      "numero_migracion": 32,
+      "columnas_principales": [
+        "tarea_id",
+        "url",
+        "red"
+      ]
     }
   ],
   "variables_entorno": [
@@ -1452,6 +1483,7 @@
     "QA_GLASS_ONLY",
     "QA_MEDIA_DIR",
     "QA_MODE",
+    "QA_TEMA",
     "QA_WIDTH",
     "RC_MODO_DEMO",
     "RC_SONDA_REAL",
@@ -1459,6 +1491,7 @@
     "RC_SONDA_WEBM_VOZ",
     "RC_TEST_OGG_OUT",
     "RC_TEST_WEBM_REAL",
+    "REINICIO_STORAGE_CONFIRMAR_HOST",
     "RIA_MODELO_RESPALDO",
     "SUPABASE_ANON_KEY",
     "SUPABASE_DB_URL",
@@ -1471,6 +1504,107 @@
     "VAR"
   ],
   "flujos": [
+    {
+      "id": "plazos-bogota-diciembre",
+      "nombre": "Plazo de entrega en Bogotá",
+      "descripcion": "El plazo incluye fecha y hora; para registros anteriores se toma 18:00 Bogotá.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/migrations/031_plazo_entrega.sql",
+          "descripcion": "Conserva el día civil, calcula el instante y permite actualizar el plazo al reabrir."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "components/FormularioAsignacion.tsx:FormularioAsignacion",
+          "descripcion": "Fecha y hora en alta y edición."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "components/PedirDeNuevoTrabajo.tsx:ModalPedirDeNuevo",
+          "descripcion": "Permite ajustar el plazo junto al motivo antes de reabrir."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "lib/fecha-entrega.ts:fechaEntrega",
+          "descripcion": "Etiqueta de Bogotá y vencimiento por instante en tarjetas, bandeja y Trabajos."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "backend/internal/httpapi/notificaciones.go:encolarVencimientos",
+          "descripcion": "Reporta hora exacta y deduplica por instante de entrega."
+        }
+      ]
+    },
+    {
+      "id": "clientes-y-guiones-diciembre",
+      "nombre": "RIA y fichas de clientes",
+      "descripcion": "Contexto creativo por cliente; el chat de grupo no recibe historial de tareas ni notas.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/PaginaCliente.tsx:EditorCliente",
+          "descripcion": "Guarda descripción de negocio, notas y redes."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/ria_clientes.go:clientesRIA",
+          "descripcion": "Identifica nombres sin tildes ni distinción de mayúsculas; selecciona hasta 15 trabajos permitidos o pide elegir cliente."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/ria.go:prepararContextoRIA",
+          "descripcion": "Agrega fichas y estructura del guion al contexto privado."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "backend/internal/httpapi/ria_grupo.go:handleRIAGrupo",
+          "descripcion": "Solo usa datos comunes en respuestas públicas."
+        }
+      ]
+    },
+    {
+      "id": "publicar-archivar-eliminar-diciembre",
+      "nombre": "Publicaciones, archivo y borrado suave",
+      "descripcion": "Separa historial y listas activas sin borrar entregas, clientes históricos o carpetas de Drive.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_eliminar_cliente",
+          "descripcion": "Marca eliminado_en bajo bloqueo si no tiene trabajos activos y coincide el nombre."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleAdminEliminarCliente",
+          "descripcion": "DELETE solo admin; la ficha confirma escribiendo el nombre."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleArchivarTarea",
+          "descripcion": "PATCH de archivo global admin o personal del asignado; manejo independiente."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/AccionesDiciembre.tsx:BotonArchivoTrabajo",
+          "descripcion": "Archivar o desarchivar desde listas, detalle y Mis tareas."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "supabase/migrations/032_clientes_publicaciones_archivo.sql:rc_entregar_con_publicaciones",
+          "descripcion": "Registra enlaces en la misma transacción de la entrega."
+        },
+        {
+          "orden": 6,
+          "archivo_funcion": "backend/internal/httpapi/diciembre.go:handleGuardarPublicaciones",
+          "descripcion": "PUT reemplaza la lista de URLs HTTP/HTTPS y clasifica la red."
+        },
+        {
+          "orden": 7,
+          "archivo_funcion": "components/AccionesDiciembre.tsx:PublicacionesTrabajo",
+          "descripcion": "Detalle editable por admin o entregador; publicaciones también en la ficha del cliente."
+        }
+      ]
+    },
     {
       "id": "asignar-trabajo",
       "nombre": "Asignar trabajo",
@@ -2371,24 +2505,68 @@
       ]
     },
     {
-      "id": "cortes-embed-f11",
-      "nombre": "Gestión: cortes de pago",
-      "descripcion": "Un listado vacío es válido; un error tiene reintento propio.",
+      "id": "navegacion-ajustes-samuel",
+      "nombre": "Menú de camarógrafo y pagos sin Cortes",
+      "descripcion": "La navegación muestra los accesos de cámara en un orden compacto; Cortes permanece en el backend sin acceso de UI.",
       "pasos": [
         {
           "orden": 1,
-          "archivo_funcion": "components/admin/AdminCortes.tsx:AdminCortes",
-          "descripcion": "Pide la lista desde Gestión y muestra carga, datos, error o vacío por separado."
+          "archivo_funcion": "components/Sidebar.tsx:itemsNavegacion",
+          "descripcion": "Mis tareas, Chat, RIA, Pagos, Perfil y Configuración; el riel usa el mismo orden."
         },
         {
           "orden": 2,
-          "archivo_funcion": "backend/internal/httpapi/f5.go:handleAdminGetCortes",
-          "descripcion": "Responde a administradores sin confundir errores con ausencia de cortes."
+          "archivo_funcion": "app/(app)/factura/page.tsx:MiFacturaPage",
+          "descripcion": "Mantiene factura abierta e historial de facturas pagadas, sin panel de cortes."
         },
         {
           "orden": 3,
-          "archivo_funcion": "backend/internal/supa/f5.go:ListarCortes",
-          "descripcion": "Indica el FK del participante; evita PGRST201 causado por la relación pagada_por."
+          "archivo_funcion": "backend/internal/httpapi/f5.go:handleAdminGetCortes",
+          "descripcion": "El endpoint anterior se conserva, sin pestaña ni acceso en Gestión."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/CampanaNotificaciones.tsx:CampanaNotificaciones",
+          "descripcion": "Filtra los avisos antiguos de cortes en la bandeja."
+        }
+      ]
+    },
+    {
+      "id": "picker-carpetas-ajustes-samuel",
+      "nombre": "Picker de Drive anclado al cliente",
+      "descripcion": "La carpeta propia aparece primero; si no existe, se abre la del equipo y se informa.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/PickerDriveCliente.tsx:abrirSelectorGoogleDrive",
+          "descripcion": "Usa el token del equipo y añade las vistas en el orden definido."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "lib/google-picker.ts:vistasCarpetasDrive",
+          "descripcion": "Separa vistas con setParent de la vista global de unidades compartidas: ambas opciones se reemplazan entre sí en Google Picker."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "components/SelectorCarpetaTrabajo.tsx:SelectorCarpetaTrabajo",
+          "descripcion": "Usa la misma construcción de vistas y presenta el aviso de fallback."
+        }
+      ]
+    },
+    {
+      "id": "reinicio-diciembre-manual",
+      "nombre": "Mantenimiento manual de diciembre",
+      "descripcion": "Archivos no ejecutados durante el desarrollo: trabajo y adjuntos se limpian por separado sin tocar clientes, usuarios, roles o Drive.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "supabase/reinicio-diciembre.sql",
+          "descripcion": "Borra filas en orden de dependencias y muestra conteos antes de cerrar la transacción."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "scripts/reinicio-storage.mjs",
+          "descripcion": "Inventaría ambos buckets de adjuntos, con borrado exclusivamente en modo explícito y con host confirmado."
         }
       ]
     },
@@ -2766,5 +2944,5 @@
       "docs/ria/configuracion-nvidia.md"
     ]
   },
-  "commit_hash": "a95f506fc703af307be46760948a1cb6339b49ee"
+  "commit_hash": "6a378e36e6cfeec34c4e40bbffcfdc0764c142f1"
 }

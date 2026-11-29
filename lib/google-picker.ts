@@ -8,6 +8,38 @@ export type Vista = {
   setMode?(mode: string): Vista;
 };
 
+export function vistasCarpetasDrive(
+  picker: { DocsView: new (viewId?: string) => Vista; ViewId?: { DOCS?: string } },
+  carpetaId: string | undefined,
+  raizId: string | undefined,
+  tieneCliente: boolean,
+): { vistas: Vista[]; aviso: string } {
+  const carpeta = carpetaId?.trim();
+  const raiz = raizId?.trim();
+  const cliente = tieneCliente && carpeta && carpeta !== raiz ? carpeta : undefined;
+  const equipo = raiz || (!tieneCliente ? carpeta : undefined);
+  const crear = (label: string, parent?: string) => {
+    const vista = new picker.DocsView(picker.ViewId?.DOCS)
+      .setIncludeFolders(true).setSelectFolderEnabled(true);
+    // Google documenta que setParent y setEnableDrives se reemplazan entre sí.
+    // La navegación anclada necesita setParent; la vista global explora las unidades compartidas.
+    if (parent) vista.setParent(parent);
+    else vista.setEnableDrives?.(true);
+    vista.setLabel?.(label);
+    return vista;
+  };
+  const vistas: Vista[] = [];
+  if (cliente) vistas.push(crear("Carpeta del cliente", cliente));
+  if (equipo) vistas.push(crear("Carpeta del equipo", equipo));
+  vistas.push(crear("Unidades compartidas"));
+  return {
+    vistas,
+    aviso: tieneCliente && !cliente
+      ? equipo ? "Este cliente no tiene una carpeta propia. Se abrió la carpeta del equipo." : "Este cliente no tiene una carpeta propia ni hay una carpeta de equipo configurada."
+      : "",
+  };
+}
+
 export type DialogoPicker = { setVisible(v: boolean): void; dispose?(): void };
 
 export type Respuesta = {

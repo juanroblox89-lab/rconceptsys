@@ -62,6 +62,9 @@ type dbChatMensaje struct {
 
 // Modelos DB PostgREST para F2 y F3
 type dbCliente struct {
+	Descripcion           *string                 `json:"descripcion"`
+	Redes                 []string                `json:"redes"`
+	EliminadoEn           *string                 `json:"eliminado_en"`
 	DriveReferencias      []store.ReferenciaDrive `json:"drive_referencias"`
 	DriveReferenciaID     *string                 `json:"drive_referencia_id"`
 	DriveReferenciaNombre *string                 `json:"drive_referencia_nombre"`
@@ -93,6 +96,11 @@ type dbTipoTrabajo struct {
 }
 
 type dbTarea struct {
+	Publicaciones           []store.Publicacion            `json:"tarea_publicaciones"`
+	HoraLimite              string                         `json:"hora_limite"`
+	EntregaLimiteEn         *string                        `json:"entrega_limite_en"`
+	ArchivadoEn             *string                        `json:"archivado_en"`
+	ArchivadoAsignadoEn     *string                        `json:"archivado_asignado_en"`
 	ID                      int64                          `json:"id"`
 	TipoID                  int                            `json:"tipo_id"`
 	ClienteID               *int                           `json:"cliente_id"`
@@ -806,7 +814,8 @@ func convertirCliente(dc *dbCliente) *store.Cliente {
 	}
 	t, _ := time.Parse(time.RFC3339, dc.CreadoEn)
 	return &store.Cliente{
-		ID:                dc.ID,
+		ID:          dc.ID,
+		Descripcion: dc.Descripcion, Redes: dc.Redes, EliminadoEn: parseTimePtr(dc.EliminadoEn),
 		DriveReferencias:  store.ReferenciasDeCliente(dc.DriveReferencias, dc.DriveReferenciaID, dc.DriveReferenciaNombre, dc.DriveReferenciaURL),
 		DriveReferenciaID: dc.DriveReferenciaID, DriveReferenciaNombre: dc.DriveReferenciaNombre, DriveReferenciaURL: dc.DriveReferenciaURL,
 		FotoURL: dc.FotoURL, DriveCarpetaID: dc.DriveCarpetaID, MaterialCarpetaID: dc.MaterialCarpetaID, ProductoCarpetaID: dc.ProductoCarpetaID,
@@ -836,6 +845,7 @@ func convertirTarea(dt *dbTarea) *store.Tarea {
 	}
 	creadaEn, _ := time.Parse(time.RFC3339, dt.CreadaEn)
 	res := &store.Tarea{
+		Publicaciones:           dt.Publicaciones,
 		ID:                      dt.ID,
 		TipoID:                  dt.TipoID,
 		ClienteID:               dt.ClienteID,
@@ -847,6 +857,10 @@ func convertirTarea(dt *dbTarea) *store.Tarea {
 		AsignadorID:             dt.AsignadorID,
 		Estado:                  store.EstadoTarea(dt.Estado),
 		FechaLimite:             dt.FechaLimite,
+		HoraLimite:              dt.HoraLimite[:min(5, len(dt.HoraLimite))],
+		EntregaLimiteEn:         parseTimePtr(dt.EntregaLimiteEn),
+		ArchivadoEn:             parseTimePtr(dt.ArchivadoEn),
+		ArchivadoAsignadoEn:     parseTimePtr(dt.ArchivadoAsignadoEn),
 		NotaPersona:             dt.NotaPersona,
 		MetodoEntrega:           dt.MetodoEntrega,
 		EnlaceMedios:            dt.EnlaceMedios,
@@ -977,10 +991,16 @@ func (s *SupabaseStore) CrearTarea(ctx context.Context, t *store.Tarea) (*store.
 		"drive_carpeta_id": t.DriveCarpetaID, "drive_carpeta_url": t.DriveCarpetaURL,
 		"drive_referencias": t.DriveReferencias,
 	}
+	if t.HoraLimite != "" {
+		payload["hora_limite"] = t.HoraLimite
+	}
 	var rows []dbTarea
 	q := url.Values{}
 	q.Set("select", "*,tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
 	if err := s.client.REST(ctx, "POST", "tareas", q, payload, "return=representation", &rows); err != nil {
+		if strings.Contains(err.Error(), "cliente_eliminado") {
+			return nil, store.ErrClienteEliminado
+		}
 		return nil, err
 	}
 	if len(rows) == 0 {
@@ -992,7 +1012,8 @@ func (s *SupabaseStore) CrearTarea(ctx context.Context, t *store.Tarea) (*store.
 func (s *SupabaseStore) ObtenerTareaPorID(ctx context.Context, id int64) (*store.Tarea, error) {
 	q := url.Values{}
 	q.Set("id", fmt.Sprintf("eq.%d", id))
-	q.Set("select", "*,tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
+	q.Set("tarea_publicaciones.order", "orden.asc")
+	q.Set("select", "*,tarea_publicaciones(url,red),tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
 
 	var rows []dbTarea
 	if err := s.client.REST(ctx, "GET", "tareas", q, nil, "", &rows); err != nil {
@@ -1008,7 +1029,19 @@ func (s *SupabaseStore) ObtenerTareaPorID(ctx context.Context, id int64) (*store
 
 func (s *SupabaseStore) ListarTareas(ctx context.Context, filtro store.FiltroTareas) ([]*store.Tarea, error) {
 	q := url.Values{}
-	q.Set("select", "*,tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
+	if !filtro.IncluirArchivadas {
+		columna := "archivado_en"
+		if filtro.ArchivoPersonal {
+			columna = "archivado_asignado_en"
+		}
+		valor := "is.null"
+		if filtro.SoloArchivadas {
+			valor = "not.is.null"
+		}
+		q.Set(columna, valor)
+	}
+	q.Set("tarea_publicaciones.order", "orden.asc")
+	q.Set("select", "*,tarea_publicaciones(url,red),tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
 	if filtro.Estado != nil {
 		q.Set("estado", fmt.Sprintf("eq.%s", *filtro.Estado))
 	}
@@ -1019,10 +1052,13 @@ func (s *SupabaseStore) ListarTareas(ctx context.Context, filtro store.FiltroTar
 		q.Set("cliente_id", fmt.Sprintf("eq.%d", *filtro.ClienteID))
 	}
 	q.Set("order", "creada_en.desc,id.desc")
+	if filtro.Limite > 0 {
+		q.Set("limit", strconv.Itoa(filtro.Limite))
+	}
 	if filtro.ConCarpetaDrive {
 		q.Set("drive_carpeta_id", "not.is.null")
 	}
-	if filtro.ClienteID == nil && !filtro.ConCarpetaDrive {
+	if filtro.Limite > 0 || (filtro.ClienteID == nil && !filtro.ConCarpetaDrive) {
 		var rows []dbTarea
 		if err := s.client.REST(ctx, "GET", "tareas", q, nil, "", &rows); err != nil {
 			return nil, err
@@ -1057,6 +1093,7 @@ func (s *SupabaseStore) ListarTareas(ctx context.Context, filtro store.FiltroTar
 func (s *SupabaseStore) ContarTareasPorRevisar(ctx context.Context) (int, error) {
 	q := url.Values{}
 	q.Set("estado", "eq.hecha")
+	q.Set("archivado_en", "is.null")
 	q.Set("select", "id")
 
 	var rows []struct {
@@ -1076,6 +1113,8 @@ func mapearErrorRPCTarea(err error) error {
 	if errors.As(err, &se) {
 		msg := se.Body
 		switch {
+		case strings.Contains(msg, "cliente_eliminado"):
+			return store.ErrClienteEliminado
 		case strings.Contains(msg, "P0001") || strings.Contains(msg, "tarea_ajena") || strings.Contains(msg, "no_autorizado"):
 			return store.ErrForbidden
 		case strings.Contains(msg, "P0002") || strings.Contains(msg, "tarea_no_encontrada"):
@@ -1132,6 +1171,13 @@ func (s *SupabaseStore) EntregarTarea(ctx context.Context, id int64, asignadoID 
 		rpc = "rc_entregar_tarea_drive"
 		payload["p_elementos"] = entrada.EntregaDrive
 	}
+	if entrada.Publicaciones != nil {
+		rpc = "rc_entregar_con_publicaciones"
+		payload["p_publicaciones"] = entrada.Publicaciones
+		if _, ok := payload["p_elementos"]; !ok {
+			payload["p_elementos"] = nil
+		}
+	}
 	if err := s.client.RPC(ctx, rpc, payload, &res); err != nil {
 		return nil, mapearErrorRPCTarea(err)
 	}
@@ -1180,7 +1226,7 @@ func (s *SupabaseStore) AceptarTarea(ctx context.Context, id int64, adminID stri
 	return s.ObtenerTareaPorID(ctx, id)
 }
 
-func (s *SupabaseStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string) (*store.Tarea, error) {
+func (s *SupabaseStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string, plazo ...string) (*store.Tarea, error) {
 	q := url.Values{
 		"id": {fmt.Sprintf("eq.%d", id)}, "estado": {"eq.aceptada"},
 		"select": {"*,tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)"},
@@ -1188,11 +1234,16 @@ func (s *SupabaseStore) PedirDeNuevoTarea(ctx context.Context, id int64, adminID
 	// La reapertura usa resuelta_por como actor y lo limpia en el mismo PATCH.
 	// Es la misma fila: el guion se devuelve en la representación sin reescribirlo.
 	payload := map[string]any{"estado": store.EstadoTareaPendiente, "resuelta_por": adminID, "motivo_reapertura": strings.TrimSpace(motivo)}
+	if len(plazo) == 2 {
+		payload["fecha_limite"], payload["hora_limite"] = plazo[0], plazo[1]
+	}
 	var rows []dbTarea
 	if err := s.client.REST(ctx, "PATCH", "tareas", q, payload, "return=representation", &rows); err != nil {
 		var fallo *Error
 		if errors.As(err, &fallo) {
 			switch {
+			case fallo.Status == 409 && strings.Contains(fallo.Body, "cliente_eliminado"):
+				return nil, store.ErrClienteEliminado
 			case fallo.Status == 409 && strings.Contains(fallo.Body, "purga_en_curso"):
 				return nil, store.ErrPurgaEnCurso
 			case fallo.Status == 409 && strings.Contains(fallo.Body, "corte_pagado"):
@@ -1688,6 +1739,7 @@ func (s *SupabaseStore) MarcarFacturaPagada(ctx context.Context, id int64, admin
 
 func (s *SupabaseStore) ListarClientes(ctx context.Context, soloActivos bool) ([]*store.Cliente, error) {
 	q := url.Values{}
+	q.Set("eliminado_en", "is.null")
 	q.Set("select", "*")
 	if soloActivos {
 		q.Set("activo", "eq.true")
@@ -1707,6 +1759,7 @@ func (s *SupabaseStore) ListarClientes(ctx context.Context, soloActivos bool) ([
 
 func (s *SupabaseStore) ObtenerClientePorID(ctx context.Context, id int) (*store.Cliente, error) {
 	q := url.Values{}
+	q.Set("eliminado_en", "is.null")
 	q.Set("id", fmt.Sprintf("eq.%d", id))
 	q.Set("select", "*")
 
@@ -1747,6 +1800,7 @@ func (s *SupabaseStore) CrearCliente(ctx context.Context, nombre string) (*store
 
 func (s *SupabaseStore) ActualizarCliente(ctx context.Context, id int, campos map[string]any) (*store.Cliente, error) {
 	q := url.Values{}
+	q.Set("eliminado_en", "is.null")
 	q.Set("id", fmt.Sprintf("eq.%d", id))
 	q.Set("select", "*")
 

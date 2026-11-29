@@ -414,7 +414,7 @@ func (a *API) planearMovimientosDrive(ctx context.Context, token string, c *stor
 			return plan, "", errors.New("rama Clientes no válida")
 		}
 	}
-	tareas, err := a.Store.ListarTareas(ctx, store.FiltroTareas{ConCarpetaDrive: true})
+	tareas, err := a.Store.ListarTareas(ctx, store.FiltroTareas{ConCarpetaDrive: true, IncluirArchivadas: true})
 	if err != nil {
 		return plan, "", err
 	}

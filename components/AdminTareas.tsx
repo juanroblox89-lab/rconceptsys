@@ -13,6 +13,8 @@ import { api, type ApiError } from "@/lib/api";
 import estilosTarea from "@/app/(app)/tareas/tareas.module.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BotonArchivoTrabajo } from "./AccionesDiciembre";
+import { fechaEntrega } from "@/lib/fecha-entrega";
 import { FilaTrabajo } from "@/components/FilaTrabajo";
 import { BotonPedirDeNuevo, ModalPedirDeNuevo } from "@/components/PedirDeNuevoTrabajo";
 import flujo from "@/components/FlujoTrabajo.module.css";
@@ -55,6 +57,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
   const { mostrarAviso } = useAviso();
 
   const [miembros, setMiembros] = useState<Perfil[]>([]);
+  const [archivadas, setArchivadas] = useState(false);
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [tareaAReabrir, setTareaAReabrir] = useState<Tarea | null>(null);
   const [whatsappPorTarea, setWhatsappPorTarea] = useState<
@@ -114,7 +117,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
     try {
       const [m, tRes] = await Promise.all([
         api.adminGetMiembros(),
-        api.adminGetTareas(),
+        api.adminGetTareas({ archivadas }),
       ]);
       setMiembros(Array.isArray(m) ? m : []);
       setTareas(tRes?.tareas || []);
@@ -126,7 +129,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
     } finally {
       setCargando(false);
     }
-  }, [mostrarAviso]);
+  }, [mostrarAviso, archivadas]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -374,7 +377,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
     }
   };
 
-  const tareasPorRevisar = tareas.filter((t) => t.estado === "hecha");
+  const tareasPorRevisar = archivadas ? [] : tareas.filter((t) => t.estado === "hecha");
   const tareasFiltradas = tareas.filter((t) => {
     if (filtroPersona && t.asignado_a !== filtroPersona) return false;
     if (filtroEstado && t.estado !== filtroEstado) return false;
@@ -411,6 +414,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
         </div>
       )}
 
+      <div className={flujo.acciones}><Boton variante="secundario" aria-pressed={archivadas} onClick={() => { setFiltroEstado(""); setCargando(true); setArchivadas(v => !v); }}>{archivadas ? "Ver tareas activas" : "Archivados"}</Boton></div>
       {cargando ? (
         <div style={{ maxWidth: 840, margin: "2rem auto", width: "100%" }}>
           <Esqueleto filas={5} />
@@ -460,7 +464,8 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
                           {t.descripcion}
                         </div>
                       )}
-                      <GuionTrabajo guion={t.guion} />
+                      {fechaEntrega(t) && <p className={flujo.ayuda}>{fechaEntrega(t)?.relativa}</p>}
+                       <GuionTrabajo guion={t.guion} />
 
                       {t.tipo?.unidad === "minuto" && (
                         <div style={{ fontSize: 12, color: "var(--rc-azul-texto)", fontWeight: 600 }}>
@@ -560,7 +565,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
           {/* 2. Listado general de tareas con filtros */}
           <section className={styles.section}>
             <div className={styles.sectionHeaderRow}>
-              <h2 className={styles.sectionTitle}>Todas las tareas ({tareasFiltradas.length})</h2>
+              <h2 className={styles.sectionTitle}>{archivadas ? "Tareas archivadas" : "Todas las tareas"} ({tareasFiltradas.length})</h2>
 
               {/* Filtros */}
               <div className={flujo.filtrosTrabajo}>
@@ -589,8 +594,8 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
             ) : (
               <ul className={flujo.listaTrabajos}>
                 {tareasFiltradas.map(t => <FilaTrabajo key={t.id} tarea={t} origen={embedded ? "admin" : "tareas"}
-                  id={t.estado === "hecha" ? undefined : `tarea-${t.id}`} resaltado={destino === String(t.id)}
-                  accion={t.estado === "aceptada" && <BotonPedirDeNuevo id={t.id} onClick={() => setTareaAReabrir(t)} />} />)}
+                  id={t.estado === "hecha" && !archivadas ? undefined : `tarea-${t.id}`} resaltado={destino === String(t.id)}
+                  accion={<>{t.estado === "aceptada" && <BotonPedirDeNuevo id={t.id} onClick={() => setTareaAReabrir(t)} />}<BotonArchivoTrabajo tarea={t} admin onCambio={() => setTareas(prev => prev.filter(item => item.id !== t.id))} /></>} />)}
               </ul>
             )}
           </section>
@@ -601,7 +606,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
       {/* MODAL: ACEPTAR TAREA (con ajuste de minutos si aplica)    */}
       {/* ========================================================= */}
       {tareaAReabrir && <ModalPedirDeNuevo tarea={tareaAReabrir} onCerrar={() => setTareaAReabrir(null)} onGuardado={actual => {
-        setTareas(prev => prev.map(t => t.id === actual.id ? actual : t));
+        setTareas(prev => archivadas ? prev.filter(t => t.id !== actual.id) : prev.map(t => t.id === actual.id ? actual : t));
         setTareaAReabrir(null);
         mostrarAviso({ tipo: "exito", titulo: "El trabajo volvió a pendiente" });
       }} />}

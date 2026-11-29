@@ -16,7 +16,6 @@ import {
   Settings,
   Sparkles,
   UserPlus,
-  Wallet,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -47,9 +46,6 @@ function estiloAviso(tipo: string): { tono: TonoAviso; Icono: LucideIcon; etique
       return { tono: "exito", Icono: CheckCircle2, etiqueta };
     case "entrega-hecha":
       return { tono: "exito", Icono: PackageCheck, etiqueta };
-    case "corte-listo":
-    case "corte-pagado":
-      return { tono: "exito", Icono: Wallet, etiqueta };
     case "ria":
       return { tono: "ria", Icono: Sparkles, etiqueta };
     case "chat":
@@ -102,9 +98,10 @@ export function CampanaNotificaciones({ barra = false }: { barra?: boolean }) {
     return () => { document.removeEventListener("pointerdown", click); document.removeEventListener("keydown", teclado); };
   }, [abierta]);
 
-  const noLeidas = datos?.no_leidas ?? 0;
-  const bandeja = (datos?.notificaciones ?? []).filter((n) => !n.leida_en);
-  const leidas = (datos?.notificaciones ?? []).filter((n) => Boolean(n.leida_en));
+  const avisos = (datos?.notificaciones ?? []).filter((n) => !n.tipo.startsWith("corte-"));
+  const bandeja = avisos.filter((n) => !n.leida_en);
+  const leidas = avisos.filter((n) => Boolean(n.leida_en));
+  const noLeidas = bandeja.length;
   const visibles = pestana === "bandeja" ? bandeja : leidas;
 
   async function leerTodas() {

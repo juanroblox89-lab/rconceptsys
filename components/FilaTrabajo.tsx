@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, CalendarDays } from "lucide-react";
 import type { EstadoTarea, Tarea } from "@/lib/types";
+import { fechaEntrega, trabajoVencido } from "@/lib/fecha-entrega";
+export { trabajoVencido } from "@/lib/fecha-entrega";
 import { Avatar } from "@/components/ui/Avatar";
 import styles from "./FlujoTrabajo.module.css";
 
@@ -32,12 +34,6 @@ export function fechaHoraTrabajo(iso?: string | null) {
   });
 }
 
-export function trabajoVencido(tarea: Tarea) {
-  if (!tarea.fecha_limite || !["pendiente", "rechazada"].includes(tarea.estado)) return false;
-  const partes = new Intl.DateTimeFormat("en", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const hoy = ["year", "month", "day"].map(tipo => partes.find(p => p.type === tipo)?.value).join("-");
-  return tarea.fecha_limite < hoy;
-}
 
 export function EstadoTrabajo({ tarea }: { tarea: Tarea }) {
   const vencido = trabajoVencido(tarea);
@@ -57,7 +53,7 @@ export function FilaTrabajo({ tarea, origen, id, novedad, resaltado, soloLectura
     </div>
     <div className={styles.trabajoMeta}>
       <span>{tarea.tipo?.nombre ?? "Trabajo"}</span>
-      <small><CalendarDays size={13} aria-hidden="true" />{tarea.fecha_limite ? fechaTrabajo(tarea.fecha_limite) : "Sin fecha límite"}</small>
+      <small><CalendarDays size={13} aria-hidden="true" />{fechaEntrega(tarea)?.relativa ?? "Sin fecha límite"}</small>
     </div>
     <EstadoTrabajo tarea={tarea} />
     <div className={styles.filaAcciones}><Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} href={soloLectura ? `/tareas?tarea=${tarea.id}#tarea-${tarea.id}` : `/trabajos/${tarea.id}?desde=${encodeURIComponent(origen)}`} aria-label={`Abrir trabajo: ${tarea.titulo}`}>Abrir <ChevronRight size={14} aria-hidden="true" /></Link>{accion}</div>

@@ -47,7 +47,7 @@ func (p PreferenciasNotificaciones) Silencia(tipo string) bool {
 }
 
 type StoreNotificaciones interface {
-	TareasVencidas(ctx context.Context, fecha string) ([]*Tarea, error)
+	TareasVencidas(ctx context.Context, ahora time.Time) ([]*Tarea, error)
 	EncolarNotificacion(ctx context.Context, n Notificacion, clave string, ventana time.Duration) error
 	BandejaNotificaciones(ctx context.Context, perfil string) ([]Notificacion, int, error)
 	LeerNotificaciones(ctx context.Context, perfil string, id int64) error

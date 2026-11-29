@@ -411,7 +411,7 @@ try {
       // Ajuste 6 en Admin/Gestión pestañas
       await page.getByRole("tab", { name: "Equipo" }).click();
       await page.getByLabel("Nombre del equipo").fill("RConcept Editado");
-      await page.getByRole("tab", { name: "Cortes" }).click();
+      await page.getByRole("tab", { name: "Trabajos", exact: true }).click();
       await modalSalir.waitFor();
       await modalSalir.getByRole("button", { name: "Seguir editando" }).click();
       await modalSalir.waitFor({ state: "hidden" });
@@ -419,7 +419,7 @@ try {
       // Guardar en Equipo vuelve sucio a false y permite cambiar de pestaña sin modal
       await page.getByRole("button", { name: "Guardar", exact: true }).click();
       await page.getByText("Equipo guardado").waitFor();
-      await page.getByRole("tab", { name: "Cortes" }).click();
+      await page.getByRole("tab", { name: "Trabajos", exact: true }).click();
       assert.equal(await modalSalir.count(), 0);
 
       // Ajuste 6 en /clientes/1/editar, /perfil y /personalizacion

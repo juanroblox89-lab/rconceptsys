@@ -1,4 +1,19 @@
-# Informe · Chat del equipo y retención segura de 15 días
+# Informe · Ajustes Samuel DIC
+
+Los nueve puntos quedan implementados en `desde-cero`, sin commit, push ni despliegue. No se modificaron datos reales ni se ejecutaron los scripts de reinicio.
+
+- **Trabajos:** hora límite de Bogotá (6:00 p. m. por defecto), avisos con hora, enlaces de publicación y archivado global de admin o personal del asignado.
+- **Clientes:** Google Picker prioriza la carpeta del cliente y usa la del equipo como respaldo; la eliminación requiere confirmar el nombre y no toca Drive ni el historial.
+- **RIA y menú:** los guiones usan contexto autorizado del cliente; la respuesta grupal no incluye notas ni trabajos privados. Cámara tiene seis accesos y conserva Pagos. Cortes sale de la interfaz sin eliminar sus datos ni sus endpoints.
+- **Reinicio:** [SQL manual](supabase/reinicio-diciembre.sql) y [script de Storage](scripts/reinicio-storage.mjs) quedan listos para revisión y autorización por separado.
+
+**Verificación local:** build, mapa, lint, TypeScript, 42 pruebas de frontend, `go vet` y `go test` en verde. Migraciones 031 y 032 probadas dos veces sobre PostgreSQL embebido. [60 capturas](capturas-ajustes-samuel/INDICE.md) a 375 y 1280 px, en claro, oscuro y Glass, sin ventanas visibles ni servidores abiertos al final. Picker y RIA se probaron sin conectar servicios reales.
+
+Antes de desplegar, validar [el orden de migraciones](supabase/ORDEN.md) en un entorno autorizado y probar Picker con una unidad compartida real. Ver [reporte técnico y estado para retomar](HARNESS-REPORTE.md).
+
+---
+
+## Informe previo · Chat del equipo y retención segura de 15 días
 
 **Implementado y verificado en local** sobre `desde-cero` (HEAD `a95f506`). Cambios sin commit, push ni despliegue. El informe previo sigue debajo.
 

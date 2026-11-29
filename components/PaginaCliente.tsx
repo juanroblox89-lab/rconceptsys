@@ -5,12 +5,14 @@ import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, ExternalLink, Pencil } from "lucide-react";
+import { ArrowLeft, Camera, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { usePerfilActual } from "./AppShell";
 import type { Cliente, FichaClienteDatos } from "@/lib/types";
 import { Boton } from "@/components/ui/Boton";
 import { Campo } from "@/components/ui/Campo";
+import { Modal } from "./ui/Modal";
+import { enlacesDeTexto, ListaPublicaciones } from "./AccionesDiciembre";
 import { Esqueleto } from "@/components/ui/Esqueleto";
 import { FotoCliente } from "./ClientesPanel";
 import { FilaTrabajo, fechaTrabajo } from "./FilaTrabajo";
@@ -50,6 +52,10 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
   const desdeGestion = admin && puedeEditar;
   const [respuesta, setRespuesta] = useState<FichaClienteDatos | string | null>(null);
   const [intento, setIntento] = useState(0);
+  const [eliminar, setEliminar] = useState(false);
+  const [nombreConfirmado, setNombreConfirmado] = useState("");
+  const [eliminando, setEliminando] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState("");
   const desde = desdeGestion ? "?desde=admin" : "";
   const lista = desdeGestion ? "/admin?pestana=clientes" : "/clientes";
   const ficha = id === undefined ? lista : `/clientes/${id}${desde}`;
@@ -78,8 +84,10 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
       id !== undefined && !dato ? <Esqueleto filas={5} /> : verEditor || id === undefined ?
       <EditorCliente cliente={cliente} onCerrar={() => router.push(ficha)} onGuardar={c => router.push(`/clientes/${c.id}${desde}`)} /> : dato && <>
         <section className={styles.panel}>
-          <h2>Notas y referencias</h2>
+          <h2>Negocio, notas y referencias</h2>
+          {dato.cliente.descripcion && <p className={styles.textoLargo}>{dato.cliente.descripcion}</p>}
           <p className={styles.textoLargo}>{dato.cliente.notas || "Sin notas."}</p>
+          {Boolean(dato.cliente.redes?.length) && <ul className={styles.publicaciones}>{dato.cliente.redes?.map(url => <li key={url}><EnlaceExterno className={styles.publicacion} href={url}>{url}<ExternalLink size={15} aria-hidden="true" /></EnlaceExterno></li>)}</ul>}
           <div className={styles.acciones}>
             {referenciasDe(dato.cliente).map(r => <EnlaceCliente key={r.id} href={r.url} ruta={r.ruta}>{r.nombre}</EnlaceCliente>)}
             <EnlaceCliente href={dato.cliente.drive_url}>{dato.cliente.drive_carpeta_id ? "Carpeta del cliente" : "Referencia anterior"}</EnlaceCliente>
@@ -99,11 +107,29 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
             <div><dt>Última entrega</dt><dd>{dato.estadisticas.ultima_entrega ? fechaTrabajo(dato.estadisticas.ultima_entrega) : "Sin entregas"}</dd></div>
           </dl>
         </section>
+        <section className={styles.panel} aria-label="Publicaciones"><h2>Publicaciones</h2>
+          <ListaPublicaciones enlaces={[...new Map(dato.trabajos.flatMap(t => t.publicaciones ?? []).map(p => [p.url, p])).values()]} />
+        </section>
         <section className={styles.panel}><h2>Trabajos ({dato.estadisticas.total})</h2>
           {!dato.trabajos.length ? <p className={styles.ayuda}>Sin trabajos.</p> : <ul className={styles.listaTrabajos}>{dato.trabajos.map(t => <FilaTrabajo key={t.id} tarea={t} origen={`cliente-${dato.cliente.id}`} soloLectura={!puedeEditar}
             accion={puedeEditar && t.estado === "aceptada" && <BotonPedirDeNuevo id={t.id} origen={`cliente-${dato.cliente.id}`} />} />)}</ul>}
         </section>
+        {puedeEditar && <div><Boton variante="peligro" onClick={() => { setNombreConfirmado(""); setErrorEliminar(""); setEliminar(true); }}><Trash2 size={16} aria-hidden="true" /> Eliminar cliente</Boton></div>}
       </>}
+    {eliminar && puedeEditar && cliente && <Modal titulo="¿Eliminar cliente?"
+      descripcion="La ficha dejará de aparecer en listas y selectores. Sus trabajos y su carpeta de Drive se conservarán."
+      onCerrar={() => { if (!eliminando) setEliminar(false); }}
+      accionSecundaria={<Boton variante="secundario" disabled={eliminando} onClick={() => setEliminar(false)}>Cancelar</Boton>}
+      accionPrimaria={<Boton variante="peligro" cargando={eliminando} disabled={nombreConfirmado.trim() !== cliente.nombre} onClick={async () => {
+        setEliminando(true); setErrorEliminar("");
+        try { await api.eliminarCliente(cliente.id,nombreConfirmado); setEliminar(false); router.replace(lista); }
+        catch(e) { setErrorEliminar(e instanceof Error ? e.message : "No pudimos eliminar el cliente."); }
+        finally { setEliminando(false); }
+      }}>Confirmar eliminación</Boton>}>
+      <p>Escribe <strong>{cliente.nombre}</strong> para confirmar.</p>
+      <Campo etiqueta="Nombre exacto del cliente" value={nombreConfirmado} onChange={e => setNombreConfirmado(e.target.value)} disabled={eliminando} maxLength={80} autoComplete="off" />
+      {errorEliminar && <p className={styles.error} role="alert">{errorEliminar}</p>}
+    </Modal>}
   </section>;
 }
 
@@ -112,6 +138,8 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
   const [nombre, setNombre] = useState(cliente?.nombre ?? "");
   const [foto, setFoto] = useState<File | null>(null);
   const [notas, setNotas] = useState(cliente?.notas ?? "");
+  const [descripcion,setDescripcion] = useState(cliente?.descripcion ?? "");
+  const [redes,setRedes] = useState((cliente?.redes ?? []).join("\n"));
   const [activo, setActivo] = useState(cliente?.activo ?? true);
   const [referencias, setReferencias] = useState<ReferenciaDrive[]>(() => referenciasDe(cliente));
   const [ocupado, setOcupado] = useState(false);
@@ -123,7 +151,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
   const guardado = base ?? cliente;
   const sucio =
     nombre !== (guardado?.nombre ?? "") ||
-    notas !== (guardado?.notas ?? "") ||
+    notas !== (guardado?.notas ?? "") || descripcion !== (guardado?.descripcion ?? "") || redes !== (guardado?.redes ?? []).join("\n") ||
     activo !== (guardado?.activo ?? true) ||
     foto !== null ||
     referencias.map((r) => r.id).join("|") !== referenciasDe(guardado).map((r) => r.id).join("|");
@@ -139,7 +167,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
       setBase(actual);
       const ids = referencias.map(r => r.id);
       const cambiaron = ids.join("|") !== referenciasDe(actual).map(r => r.id).join("|");
-      actual = await api.adminPatchCliente(actual.id, { nombre: nombre.trim(), notas: notas.trim(), activo,
+      actual = await api.adminPatchCliente(actual.id, { nombre: nombre.trim(), notas: notas.trim(), descripcion: descripcion.trim(), redes: enlacesDeTexto(redes), activo,
         ...(cambiaron ? { drive_referencias: ids } : {}) });
       setBase(actual);
       if (foto) { actual = await api.adminSubirFotoCliente(actual.id, foto); setBase(actual); setFoto(null); }
@@ -162,6 +190,8 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
         setFoto(e.currentTarget.files?.[0] ?? null); setError(""); e.currentTarget.value = "";
       }} />
     </div>
+    <Campo como="textarea" etiqueta="Descripción del negocio" filas={3} maxLength={1000} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
+    <Campo como="textarea" etiqueta="Redes sociales (un enlace por línea)" filas={3} value={redes} onChange={e => setRedes(e.target.value)} />
     <Campo como="textarea" etiqueta="Notas" filas={5} maxLength={1000} value={notas} onChange={e => setNotas(e.target.value)} />
     <PickerDriveCliente clienteId={base?.id} valor={referencias} onChange={setReferencias} disabled={ocupado} />
     {base?.drive_carpeta_id && base.drive_url && <div className={styles.acciones}>

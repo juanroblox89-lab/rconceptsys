@@ -50,7 +50,7 @@ func (a *API) handleGetFichaCliente(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
-	filtro := store.FiltroTareas{ClienteID: &c.ID}
+	filtro := store.FiltroTareas{ClienteID: &c.ID, IncluirArchivadas: true}
 	if yo := a.usuarioActual(r); !yo.EsAdmin {
 		filtro.AsignadoA = &yo.ID
 	}

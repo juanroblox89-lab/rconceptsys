@@ -127,7 +127,7 @@ func TestPedirDeNuevoGuardas(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := doRequest(rutas, "POST", rutaReapertura(trabajo.ID), admin, nil)
-	if r.Code != 409 || !strings.Contains(r.Body.String(), "Ese trabajo ya está incluido en un corte pagado.") {
+	if r.Code != 409 || !strings.Contains(r.Body.String(), "Ese trabajo ya se pagó.") {
 		t.Fatalf("Factura pagada: %d %s", r.Code, r.Body)
 	}
 	actual, _ := s.ObtenerTareaPorID(ctx, trabajo.ID)

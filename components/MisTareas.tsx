@@ -17,7 +17,8 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { IconoWhatsApp } from "@/components/ui/IconoWhatsApp";
 import { AvisoCuentaDrive } from "@/components/ui/AvisoCuentaDrive";
-import { diaBogota, fechaEntrega } from "@/lib/fecha-entrega";
+import { BotonArchivoTrabajo, CampoPublicaciones, enlacesDeTexto, trabajoDeVideo } from "./AccionesDiciembre";
+import { fechaEntrega } from "@/lib/fecha-entrega";
 import { api } from "@/lib/api";
 import { DriveArchivo, MetodoEntrega, ReferenciaDriveTrabajo, Tarea } from "@/lib/types";
 import { type DialogoPicker, traducirErrorGooglePicker } from "@/lib/google-picker";
@@ -60,6 +61,8 @@ function firmaElementosDrive(lista: ReferenciaDriveTrabajo[]): string {
 export function MisTareas() {
   const router = useRouter();
   const [tareas, setTareas] = useState<Tarea[]>([]);
+  const [archivadas, setArchivadas] = useState(false);
+  const [publicaciones,setPublicaciones] = useState("");
   const [cargando, setCargando] = useState(true);
   const [confirmarReentrega, setConfirmarReentrega] = useState<Tarea | null>(null);
   const [modalTarea, setModalTarea] = useState<Tarea | null>(null);
@@ -99,6 +102,7 @@ export function MisTareas() {
         nota !== inicialEntrega.nota ||
         minutos !== inicialEntrega.minutos ||
         firmaElementosDrive(seleccionDrive) !== inicialEntrega.driveFirma ||
+        publicaciones !== (modalTarea.publicaciones ?? []).map(p => p.url).join("\n") ||
         enlaceManual.trim() !== "" ||
         nombreManual.trim() !== ""),
   );
@@ -126,7 +130,7 @@ export function MisTareas() {
 
   const cargarTareas = useCallback(async () => {
     try {
-      const data = await api.getTareas();
+      const data = await api.getTareas(undefined, archivadas);
       setTareas(Array.isArray(data) ? data : []);
     } catch {
       mostrarAviso({
@@ -136,13 +140,13 @@ export function MisTareas() {
     } finally {
       setCargando(false);
     }
-  }, [mostrarAviso]);
+  }, [mostrarAviso, archivadas]);
 
   useEffect(() => {
     let montado = true;
     (async () => {
       try {
-        const data = await api.getTareas();
+        const data = await api.getTareas(undefined, archivadas);
         if (montado) setTareas(Array.isArray(data) ? data : []);
       } catch {
         if (montado) {
@@ -159,7 +163,7 @@ export function MisTareas() {
     return () => {
       montado = false;
     };
-  }, [mostrarAviso]);
+  }, [mostrarAviso, archivadas]);
 
   const cargarContactoWhatsApp = useCallback(async (tareaId: number) => {
     const ticket = ++whatsappSolicitudRef.current;
@@ -188,6 +192,7 @@ export function MisTareas() {
 
     tokenSelectorRef.current = "";
     setModalTarea(t);
+    setPublicaciones((t.publicaciones ?? []).map(p => p.url).join("\n"));
     setMetodoEntrega(metodoInicial);
     const notaIni = borrador?.nota ?? t.nota_persona ?? "";
     setNota(notaIni);
@@ -457,6 +462,7 @@ export function MisTareas() {
       const primero = elementosFinales?.[0];
       await api.postTareaHecha(modalTarea.id, nota.trim() || undefined, cantNum, primero?.url, {
         metodo_entrega: metodoEntrega,
+        ...(trabajoDeVideo(modalTarea) && (publicaciones.trim() || modalTarea.publicaciones?.length) ? { publicaciones: enlacesDeTexto(publicaciones) } : {}),
         entrega_nombre: primero?.nombre,
         entrega_tipo: primero?.tipo,
         ...(elementosFinales ? { entrega_drive: elementosFinales } : {}),
@@ -508,7 +514,7 @@ export function MisTareas() {
     }
   };
 
-  const [hoy] = useState(() => diaBogota());
+
   const [destino, setDestino] = useState("");
   useEffect(() => {
     const sincronizar = () => setDestino(new URLSearchParams(window.location.search).get("tarea") ?? "");
@@ -533,18 +539,18 @@ export function MisTareas() {
 
   return (
     <div className={styles.container}>
-      <CabeceraPagina titulo="Mis tareas" />
+      <CabeceraPagina titulo="Mis tareas" acciones={<Boton variante="secundario" aria-pressed={archivadas} onClick={() => { setCargando(true); setArchivadas(v => !v); }}>{archivadas ? "Ver tareas activas" : "Archivados"}</Boton>} />
 
       {cargando ? (
         <div style={{ maxWidth: 640, margin: "2rem auto", width: "100%" }}>
           <Esqueleto filas={5} />
         </div>
       ) : tareas.length === 0 ? (
-        <Tarjeta variante="vacia" tituloVacio="Sin tareas asignadas" />
+        <Tarjeta variante="vacia" tituloVacio={archivadas ? "Sin tareas archivadas" : "Sin tareas asignadas"} />
       ) : (
         <>
           {/* 1. Pendientes */}
-          <section className={styles.section}>
+          {!archivadas && <section className={styles.section}>
             <div className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>Pendientes ({pendientes.length})</h2>
             </div>
@@ -560,13 +566,13 @@ export function MisTareas() {
                     onConfirmarReentrega={setConfirmarReentrega}
                     onRevertir={handleRevertirEntrega}
                     revirtiendoId={revirtiendoId}
-                    hoy={hoy}
+                    onArchivo={() => setTareas(lista => lista.filter(item => item.id !== t.id))}
                     destino={destino}
                   />
                 ))}
               </div>
             )}
-          </section>
+          </section>}
 
           {/* 2. Por corregir */}
           {porCorregir.length > 0 && (
@@ -585,7 +591,7 @@ export function MisTareas() {
                     onConfirmarReentrega={setConfirmarReentrega}
                     onRevertir={handleRevertirEntrega}
                     revirtiendoId={revirtiendoId}
-                    hoy={hoy}
+                    onArchivo={() => setTareas(lista => lista.filter(item => item.id !== t.id))}
                     destino={destino}
                   />
                 ))}
@@ -610,7 +616,7 @@ export function MisTareas() {
                     onConfirmarReentrega={setConfirmarReentrega}
                     onRevertir={handleRevertirEntrega}
                     revirtiendoId={revirtiendoId}
-                    hoy={hoy}
+                    onArchivo={() => setTareas(lista => lista.filter(item => item.id !== t.id))}
                     destino={destino}
                   />
                 ))}
@@ -635,7 +641,7 @@ export function MisTareas() {
                     onConfirmarReentrega={setConfirmarReentrega}
                     onRevertir={handleRevertirEntrega}
                     revirtiendoId={revirtiendoId}
-                    hoy={hoy}
+                    onArchivo={() => setTareas(lista => lista.filter(item => item.id !== t.id))}
                     destino={destino}
                   />
                 ))}
@@ -1040,6 +1046,7 @@ export function MisTareas() {
               </div>
             )}
 
+            {trabajoDeVideo(modalTarea) && <CampoPublicaciones valor={publicaciones} onCambio={setPublicaciones} disabled={enviando} />}
             <div>
               <Campo
                 etiqueta="Nota (opcional)"
@@ -1066,7 +1073,7 @@ function TarjetaTarea({
   onConfirmarReentrega,
   onRevertir,
   revirtiendoId,
-  hoy,
+  onArchivo,
   destino,
 }: {
   t: Tarea;
@@ -1074,10 +1081,10 @@ function TarjetaTarea({
   onConfirmarReentrega: (t: Tarea) => void;
   onRevertir: (t: Tarea) => void;
   revirtiendoId: number | null;
-  hoy: string;
+  onArchivo(): void;
   destino: string;
 }) {
-  const fecha = fechaEntrega(t.fecha_limite, hoy);
+  const fecha = fechaEntrega(t);
   const cliente = t.cliente?.nombre ?? "Sin cliente";
   const activa = t.estado === "pendiente" || t.estado === "rechazada";
   const esPorCorregir = t.estado === "rechazada";
@@ -1104,7 +1111,7 @@ function TarjetaTarea({
         </h3>
         {fecha && (
           <time
-            dateTime={t.fecha_limite ?? undefined}
+            dateTime={fecha.iso}
             className={`${styles.entregaFecha} ${activa && fecha.urgente ? styles.fechaVencida : ""}`}
           >
             <span>
@@ -1221,6 +1228,7 @@ function TarjetaTarea({
 
       <ReferenciasDriveTrabajo tarea={t} />
       <div className={styles.tareaFooter}>
+        <BotonArchivoTrabajo tarea={t} admin={false} onCambio={onArchivo} />
         <Link className="rc-btn rc-btn--secundario rc-btn--sm" href={`/trabajos/${t.id}?desde=tareas`}>
           {esPorCorregir ? "Corregir" : "Ver trabajo"}
         </Link>

@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"rconceptsys/backend/internal/store"
@@ -269,7 +269,8 @@ func (a *API) handleCronNotificaciones(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) encolarVencimientos(ctx context.Context) error {
-	hoy := store.InicioDiaBogota(time.Now())
+	ahora := time.Now()
+	hoy := store.InicioDiaBogota(ahora)
 	manana := hoy.AddDate(0, 0, 1).Format("2006-01-02")
 	tareas, e := a.Store.TareasPorVencer(ctx, manana)
 	if e != nil {
@@ -277,10 +278,14 @@ func (a *API) encolarVencimientos(ctx context.Context) error {
 	}
 	var fallos error
 	for _, t := range tareas {
-		aviso := AvisoPush{Titulo: "Vence mañana", Cuerpo: datosAvisoTarea(t), URL: urlTarea(t.ID), Etiqueta: "vence-manana"}
-		fallos = errors.Join(fallos, a.encolarAviso(ctx, t.AsignadoA, aviso, fmt.Sprintf("vence:%d:%s", t.ID, manana), "", 0))
+		plazo := t.PlazoEntrega()
+		if plazo == nil {
+			continue
+		}
+		aviso := AvisoPush{Titulo: tituloConHoraLimite("Vence mañana", t), Cuerpo: datosAvisoTarea(t), URL: urlTarea(t.ID), Etiqueta: "vence-manana"}
+		fallos = errors.Join(fallos, a.encolarAviso(ctx, t.AsignadoA, aviso, fmt.Sprintf("vence:%d:%s", t.ID, plazo.UTC().Format(time.RFC3339)), "", 0))
 	}
-	vencidas, e := a.Store.TareasVencidas(ctx, hoy.Format("2006-01-02"))
+	vencidas, e := a.Store.TareasVencidas(ctx, ahora)
 	if e != nil {
 		return errors.Join(fallos, e)
 	}
@@ -292,8 +297,12 @@ func (a *API) encolarVencimientos(ctx context.Context) error {
 		return errors.Join(fallos, e)
 	}
 	for _, t := range vencidas {
-		clave := fmt.Sprintf("vencio:%d:%s", t.ID, *t.FechaLimite)
-		aviso := AvisoPush{Titulo: "Venció el trabajo", Cuerpo: datosAvisoTarea(t), URL: urlTarea(t.ID), Etiqueta: "vencio"}
+		plazo := t.PlazoEntrega()
+		if plazo == nil {
+			continue
+		}
+		clave := fmt.Sprintf("vencio:%d:%s", t.ID, plazo.UTC().Format(time.RFC3339))
+		aviso := AvisoPush{Titulo: tituloConHoraLimite("Venció el trabajo", t), Cuerpo: datosAvisoTarea(t), URL: urlTarea(t.ID), Etiqueta: "vencio"}
 		fallos = errors.Join(fallos, a.encolarAviso(ctx, t.AsignadoA, aviso, clave, "", 0))
 		aviso.URL = fmt.Sprintf("/trabajos/%d?desde=asignaciones", t.ID)
 		for _, m := range miembros {
