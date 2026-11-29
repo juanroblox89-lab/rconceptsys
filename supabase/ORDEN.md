@@ -37,6 +37,8 @@ No se aplicaron desde el agente. Partir de una base que ya tenga 001–011 aplic
 
 25. [`migrations/036_especificaciones_trabajo.sql`](migrations/036_especificaciones_trabajo.sql) — reglas de guion, hora, adjuntos y modo de entrega por tipo. Aplica después de 035. No aplicada a producción.
 
+26. [`migrations/037_recordatorios_pendientes.sql`](migrations/037_recordatorios_pendientes.sql) — ajustes globales de recordatorios push (intervalos, umbral urgente y horario de silencio) con RLS de lectura para admin y escritura solo backend, más índice parcial de tareas pendientes activas. Aplica después de 036. No aplicada a producción.
+
 ## Aplicación de 026 · RIA en el grupo
 
 1. Valida primero en una base de pruebas aislada con 001–025 aplicadas y datos sintéticos. En el SQL Editor del proyecto autorizado, ejecuta **el archivo completo** como rol de migraciones (o `psql -v ON_ERROR_STOP=1 -f supabase/migrations/026_ria_grupo.sql` desde una conexión autorizada). Es transaccional e idempotente; no lo ejecutes aquí ni sobre una base sin verificar.

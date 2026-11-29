@@ -57,9 +57,46 @@
 
 .pagina { display: grid; gap: var(--rc-esp-12); }
 .pagina > [data-rc-panel] { width: 100%; max-width: none; padding: var(--rc-esp-16); border: 1px solid transparent; border-radius: var(--rc-radio-xl); box-shadow: var(--rc-elev-relieve-md); }
-.opcion { white-space: normal; min-height: 40px; }
+.opcion { white-space: normal; min-height: 40px; padding-block: var(--rc-esp-4); }
 .opcion > span:first-of-type { flex: none; }
+:global(html[data-rc-modo="oscuro"]) .opcion :global(.rc-check__caja) { border-color: var(--rc-gris-300); }
 .acciones { display: flex; justify-content: end; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.separador {
+  display: grid;
+  gap: var(--rc-esp-8);
+  padding-top: var(--rc-esp-8);
+  border-top: 1px solid var(--rc-sombra-suave);
+}
+
+.notaUrgente,
+.avisoUrgente {
+  margin: var(--rc-esp-4) 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rc-esp-8);
+  font-size: var(--rc-fs-cuerpo);
+  line-height: 1.45;
+  border-radius: var(--rc-radio-md);
+}
+
+.notaUrgente {
+  padding: var(--rc-esp-6) var(--rc-esp-8);
+  color: var(--rc-texto-secundario);
+}
+
+.notaUrgente svg,
+.avisoUrgente svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.avisoUrgente {
+  padding: var(--rc-esp-8) var(--rc-esp-10);
+  background: var(--rc-naranja-suave);
+  border: 1px solid var(--rc-naranja-borde, var(--rc-naranja-tinte));
+  color: var(--rc-naranja-texto);
+}
 
 :global(html[data-rc-tema="glass"]) .tarjeta,
 :global(html[data-rc-tema="glass"]) .pagina > [data-rc-panel] {

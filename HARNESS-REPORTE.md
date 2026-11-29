@@ -1,5 +1,40 @@
 # HARNESS-REPORTE
 
+## RECORDATORIOS PENDIENTES
+
+**Base:** `desde-cero`, `cec5a420eb25dd9bfa0f635c8f729904b08c596c`. Cambios locales, sin commit, push ni despliegue. No se tocaron `.env*`, `Sensible\` ni datos de producción. Se leyó y siguió [BRIEF-RECORDATORIOS-PENDIENTES.md](BRIEF-RECORDATORIOS-PENDIENTES.md).
+
+| Área | Qué cambió | Archivos principales |
+|---|---|---|
+| Base de datos y RLS | Tabla singleton `public.recordatorios_configuracion` (activación, intervalo normal 60 min, umbral urgente 120 min, intervalo urgente 15 min, silencio 22:00–07:00) con restricciones `CHECK`, RLS de lectura exclusiva para administradores aprobados y escritura solo `service_role`, más índice parcial `idx_tareas_recordatorios_pendientes`. | [037_recordatorios_pendientes.sql](supabase/migrations/037_recordatorios_pendientes.sql), [ORDEN.md](supabase/ORDEN.md) |
+| Store (memoria + Supabase) | `ConfigRecordatorios`, `ObtenerConfigRecordatorios`, `GuardarConfigRecordatorios` y consulta eficiente `TareasPendientesRecordatorios` agrupada por `asignado_a` (solo `pendiente`/`rechazada`, no archivadas ni por admin ni por asignado, miembros aprobados). | [notificaciones.go (store)](backend/internal/store/notificaciones.go), [memory_notificaciones.go](backend/internal/store/memory_notificaciones.go), [notificaciones.go (supa)](backend/internal/supa/notificaciones.go) |
+| Cron y API Go | Reloj inyectable `ConReloj` en `API`. Nuevo paso `encolarRecordatoriosPendientes` en `handleCronNotificaciones` antes de `enviarColaNotificaciones` (mantiene presupuesto de 7 s por paso y concurrencia acotada). Urgentes (`<= 2 h`, aún no vencidos) cada 15 min con clave `recordar-urgente:<perfil>:<YYYY-MM-DDTHH>:<minuto/15>`, título «Vence en …» (y «y N más» si hay varios), cliente + hora límite en Bogotá y URL `/trabajos/<id>?desde=tareas`. Normales cada 1 h fuera de silencio (22:00–07:00 Bogotá) con clave `recordar:<perfil>:<YYYY-MM-DDTHH>`, título «Tienes N trabajos pendientes», más próximo en el cuerpo y URL `/tareas`. Excluye ya vencidas. Los urgentes ignoran horario de silencio personal al entregar push. Endpoints admin `GET/PUT /api/admin/recordatorios` con validación y errores en español. Tipos `recordatorio-pendiente` y `recordatorio-urgente` integrados en preferencias y silenciables por usuario. | [recordatorios.go](backend/internal/httpapi/recordatorios.go), [notificaciones.go](backend/internal/httpapi/notificaciones.go), [handlers.go](backend/internal/httpapi/handlers.go) |
+| Interfaz Configuración y Bandeja | Tarjeta de administración «Recordatorios de trabajos pendientes» en `/configuracion` (activar/desactivar, intervalo normal, umbral urgente en horas, intervalo urgente y horario de silencio con botón «Quitar horario» y validación). Controles personales para silenciar recordatorios normales y urgentes, con aviso visible de que no recomendamos silenciar los urgentes. Categorías e íconos SVG (`Clock`/`AlarmClock`) en la campana. | [RecordatoriosConfiguracion.tsx](components/RecordatoriosConfiguracion.tsx), [RecordatoriosConfiguracion.module.css](components/RecordatoriosConfiguracion.module.css), [configuracion/page.tsx](<app/(app)/configuracion/page.tsx>), [configuracion.module.css](<app/(app)/configuracion/configuracion.module.css>), [recordatorios.ts](lib/recordatorios.ts), [tipos-aviso.ts](lib/tipos-aviso.ts), [CampanaNotificaciones.tsx](components/CampanaNotificaciones.tsx), [api.ts](lib/api.ts), [types.ts](lib/types.ts) |
+| Documentación y mapa | Flujos actualizados (`notificacion-cron` y `recordatorios-pendientes`), manuales RIA regenerados y mapa validado. | [flujos.json](docs/arquitectura/flujos.json), [mapa.json](docs/arquitectura/mapa.json), [mapa.html](docs/arquitectura/mapa.html), [manual-admin.md](docs/ria/manual-admin.md), [manual-equipo.md](docs/ria/manual-equipo.md), [ria_docs_gen.go](backend/internal/httpapi/ria_docs_gen.go) |
+| Pruebas y QA | Pruebas Go con reloj inyectado (urgente cada 15 min y no a los 14, múltiple «y N más», salto de minuto, normal cada 60 min, silencio 22–7 solo normal y no urgente, push urgente saltando silencio personal, exclusión de vencidos/archivados/hechos/cancelados/suspendidos, ajustes desactivados, intervalos personalizados, silencio por usuario, permisos 403/400) + pruebas de adaptador Supabase + pruebas TS + SQL 037 en PGlite + QA visual headless. | [recordatorios_test.go (httpapi)](backend/internal/httpapi/recordatorios_test.go), [recordatorios_test.go (supa)](backend/internal/supa/recordatorios_test.go), [recordatorios.test.ts](lib/__tests__/recordatorios.test.ts), [qa-recordatorios-sql.mjs](scripts/qa-recordatorios-sql.mjs), [qa-recordatorios.mjs](scripts/qa-recordatorios.mjs), [capturas](capturas-recordatorios-pendientes/INDICE.md) |
+
+### Verificaciones
+
+| Control | Resultado |
+|---|---|
+| `npm run typecheck` | OK, sin errores. |
+| `npm run lint` | OK, 0 errores (0 avisos en archivos tocados). |
+| `npm test` | 54 aprobadas, 0 fallidas, 0 omitidas (incluye `recordatorios.test.ts`). |
+| `cd backend && go vet ./... && go test -count=1 ./...` | OK: `httpapi`, `store` y `supa` en verde (incluye 6 suites de recordatorios con reloj inyectado + 2 de `supa`). `go build ./...` OK. |
+| `npm run mapa` | OK: referencias válidas, 138 endpoints, 34 tablas, 51 variables. |
+| `node scripts/verificar-ria.mjs` | OK: manuales y `ria_docs_gen.go` sincronizados con todas las rutas. |
+| SQL 037 en PGlite (`scripts/qa-recordatorios-sql.mjs`) | OK: 3 aplicaciones consecutivas idempotentes, defaults, constraints `CHECK`, índice parcial y RLS (`anon` denegado, miembro y admin suspendido ven 0 filas, admin aprobado solo `SELECT`, `service_role` lee y escribe). |
+| QA visual headless (`scripts/qa-recordatorios.mjs`) | 8 PNG a 375×812 y 1280×800 en claro y oscuro ([índice](capturas-recordatorios-pendientes/INDICE.md), [mediciones](capturas-recordatorios-pendientes/mediciones.json)). `scrollWidth === innerWidth` en las 4 variantes, 0 errores JS, inputs desktop alineados en `top: 341`, validación cliente/guardado y ocultamiento para no-admin verificados. Subagente visual aprobó las 8 capturas tras pulir apilado de horario en 375 px, borde visible en casillas desmarcadas en modo oscuro y aire vertical en opciones multilínea. Un solo `next dev` oculto a la vez (PIDs sucesivos `23072`, `22616`, `18300`, `21948` y `11984`), todos cerrados y puerto `3379` libre. |
+
+### ESTADO PARA RETOMAR
+
+1. Elías: revisar el diff local en `desde-cero` (sin commit ni push).
+2. Antes de desplegar el nuevo backend, aplicar [037_recordatorios_pendientes.sql](supabase/migrations/037_recordatorios_pendientes.sql) después de `036_especificaciones_trabajo.sql` en un entorno autorizado (es idempotente y segura de correr más de una vez). Comprobar que `anon` no accede y que solo administradores aprobados pueden leerla.
+3. Probar en un entorno con `pg_cron` y VAPID reales que `GET /api/cron/notificaciones` encola y entrega un recordatorio normal y uno urgente (< 2 h) sin duplicar en el mismo minuto y respetando la preferencia personal de silencio.
+4. Las capturas en `capturas-recordatorios-pendientes/` son evidencia local de QA y no hace falta publicarlas. No quedaron servidores locales encendidos.
+
+---
+
 ## RIA HERRAMIENTAS
 
 **Base:** `desde-cero`, `2d2d64743aaa589bc129e7b0c2dcddde16ab5d48`. Cambios locales, sin commit, push ni despliegue. Se leyó [el brief](BRIEF-RIA-HERRAMIENTAS.md) y, antes de editar, los archivos `loop.go`, `decide.go`, `stream.go` y `robust.go` del agente de Globe. Se adoptó el patrón de decisión, llamada, resultado `role: tool` y cierre acotado, sin copiar su código de dominio.

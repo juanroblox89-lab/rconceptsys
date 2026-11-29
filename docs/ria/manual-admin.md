@@ -51,3 +51,4 @@ En el chat privado puedes preguntar «¿Qué le falta entregar a Carlos?», «Cr
 - Al conectar el Drive común, Google vuelve a Gestión. Configura en Google Cloud la URL de retorno de la misma app; cuando hay una URL declarada explícitamente, esa tiene prioridad.
 
 - `POST /api/admin/tareas/archivadas/borrar`: elimina solo trabajos archivados tras confirmación fuerte y limpia sus binarios privados.
+- `GET /api/admin/recordatorios` y `PUT /api/admin/recordatorios`: consultan y guardan en Configuración los ajustes globales de recordatorios push (activar/desactivar, intervalo normal, umbral urgente, intervalo urgente y horario de silencio en Bogotá).

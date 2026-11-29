@@ -1,3 +1,18 @@
+# Informe · Recordatorios push de trabajos pendientes
+
+**Implementado y verificado en local** en `desde-cero` (base `cec5a42`), sin commit, push ni despliegue.
+
+- **Recordatorios automáticos:** el cron de cada minuto (`GET /api/cron/notificaciones`) ejecuta `encolarRecordatoriosPendientes` antes de `enviarColaNotificaciones` dentro del presupuesto de 7 s por paso.
+  - **Urgentes** (plazo en Bogotá dentro de las próximas 2 h y aún no vencido): aviso cada 15 min con título «Vence en X min / X h Y min: <trabajo>» (y «y N más» si hay varios), cliente y hora límite en el cuerpo, enlace al trabajo (`/trabajos/<id>?desde=tareas`) y clave determinística `recordar-urgente:<perfil>:<YYYY-MM-DDTHH>:<minuto/15>`. Se envían siempre, incluso en horario de silencio global o personal.
+  - **Normales** (trabajos pendientes sin urgentes): aviso cada 1 h fuera del horario de silencio (22:00–07:00 Bogotá) con título «Tienes N trabajos pendientes», el más próximo a vencer en el cuerpo, enlace a `/tareas` y clave `recordar:<perfil>:<YYYY-MM-DDTHH>`.
+  - **Exclusiones:** trabajos vencidos, hechos/entregados, aprobados, archivados (admin o asignado), cancelados y usuarios suspendidos no generan recordatorios.
+- **Configuración y preferencias:** en `/configuracion`, los administradores configuran activación, intervalo normal (60 min), umbral urgente (2 h), intervalo urgente (15 min) y horario de silencio (`GET/PUT /api/admin/recordatorios`, persistido en [037_recordatorios_pendientes.sql](supabase/migrations/037_recordatorios_pendientes.sql) con RLS de lectura solo admin y escritura backend). Cada persona puede silenciar sus recordatorios normales y urgentes (con aviso de recomendación al silenciar urgentes).
+- **Verificación:** `npm run typecheck`, `npm run lint`, `npm test` (54/54), `go vet ./...`, `go build ./...`, `go test -count=1 ./...` (con pruebas de reloj inyectado y adaptador Supabase), `npm run mapa` (138 endpoints, 34 tablas), `scripts/qa-recordatorios-sql.mjs` (PGlite: idempotencia y RLS) y [8 capturas headless](capturas-recordatorios-pendientes/INDICE.md) en 375 y 1280 px, claro y oscuro, revisadas y aprobadas por subagente visual, sin desborde ni servidores activos al cierre.
+
+**Antes de publicar:** aplicar [037_recordatorios_pendientes.sql](supabase/migrations/037_recordatorios_pendientes.sql) después de `036` y validar una ejecución real del cron con VAPID en un entorno autorizado. Ver [reporte técnico y estado para retomar](HARNESS-REPORTE.md#recordatorios-pendientes).
+
+---
+
 # Informe · RIA con herramientas
 
 **Implementado y verificado en local** en `desde-cero`, sin commit, push ni despliegue.

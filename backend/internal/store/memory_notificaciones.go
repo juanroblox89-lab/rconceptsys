@@ -20,17 +20,70 @@ func (m *MemoryStore) TareasVencidas(_ context.Context, ahora time.Time) ([]*Tar
 	return tareas, nil
 }
 
+func (m *MemoryStore) TareasPendientesRecordatorios(_ context.Context) (map[string][]*Tarea, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	agrupadas := map[string][]*Tarea{}
+	for _, t := range m.tareas {
+		if t.Estado != EstadoTareaPendiente && t.Estado != EstadoTareaRechazada {
+			continue
+		}
+		if t.ArchivadoEn != nil || t.ArchivadoAsignadoEn != nil || t.AsignadoA == "" {
+			continue
+		}
+		p := m.perfiles[t.AsignadoA]
+		if p == nil || p.Estado != EstadoAprobado {
+			continue
+		}
+		agrupadas[t.AsignadoA] = append(agrupadas[t.AsignadoA], m.clonarTareaLocked(t))
+	}
+	for _, lista := range agrupadas {
+		sort.Slice(lista, func(i, j int) bool {
+			pi, pj := lista[i].PlazoEntrega(), lista[j].PlazoEntrega()
+			switch {
+			case pi != nil && pj != nil && !pi.Equal(*pj):
+				return pi.Before(*pj)
+			case pi != nil && pj == nil:
+				return true
+			case pi == nil && pj != nil:
+				return false
+			default:
+				return lista[i].ID < lista[j].ID
+			}
+		})
+	}
+	return agrupadas, nil
+}
+
 type controlNotificaciones struct {
 	valor string
 	hasta time.Time
 }
 
 type memoriaNotificaciones struct {
-	avisos       []Notificacion
-	eventos      map[[2]string]bool
-	preferencias map[string]PreferenciasNotificaciones
-	entregas     map[[2]int64]bool
-	control      map[string]controlNotificaciones
+	avisos              []Notificacion
+	eventos             map[[2]string]bool
+	preferencias        map[string]PreferenciasNotificaciones
+	entregas            map[[2]int64]bool
+	control             map[string]controlNotificaciones
+	configRecordatorios *ConfigRecordatorios
+}
+
+func (m *MemoryStore) ObtenerConfigRecordatorios(_ context.Context) (ConfigRecordatorios, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if cfg := m.notificacionesLocked().configRecordatorios; cfg != nil {
+		return *cfg, nil
+	}
+	return ConfigRecordatoriosDefecto(), nil
+}
+
+func (m *MemoryStore) GuardarConfigRecordatorios(_ context.Context, _ string, cfg ConfigRecordatorios) (ConfigRecordatorios, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	copia := cfg
+	m.notificacionesLocked().configRecordatorios = &copia
+	return copia, nil
 }
 
 func (m *MemoryStore) notificacionesLocked() *memoriaNotificaciones {

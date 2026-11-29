@@ -16,8 +16,20 @@ import (
 	"rconceptsys/backend/internal/store"
 )
 
-var tiposAviso = map[string]bool{"tarea-nueva": true, "tarea-editada": true, "tarea-cancelada": true, "pedido-de-nuevo": true, "chat": true, "drive": true, "ria": true, "entrega-hecha": true, "entrega-retirada": true, "entrega-aprobada": true, "entrega-devuelta": true, "vence-manana": true, "vencio": true, "corte-listo": true, "corte-pagado": true, "solicitud": true}
+var tiposAviso = map[string]bool{"tarea-nueva": true, "tarea-editada": true, "tarea-cancelada": true, "pedido-de-nuevo": true, "chat": true, "drive": true, "ria": true, "entrega-hecha": true, "entrega-retirada": true, "entrega-aprobada": true, "entrega-devuelta": true, "vence-manana": true, "vencio": true, "recordatorio-pendiente": true, "recordatorio-urgente": true, "corte-listo": true, "corte-pagado": true, "solicitud": true}
 var errPushVencido = errors.New("suscripción vencida")
+
+func (a *API) ahora() time.Time {
+	if a.reloj != nil {
+		return a.reloj()
+	}
+	return time.Now()
+}
+
+// ConReloj permite inyectar un reloj determinístico en pruebas.
+func (a *API) ConReloj(fn func() time.Time) {
+	a.reloj = fn
+}
 
 func (a *API) encolarAviso(ctx context.Context, perfil string, aviso AvisoPush, clave, grupo string, ventana time.Duration) error {
 	if perfil == "" {
@@ -192,8 +204,8 @@ func (a *API) enviarColaNotificaciones(ctx context.Context) error {
 			p, e := a.Store.PreferenciasNotificaciones(ctx, n.PerfilID)
 			var proximo *time.Time
 			if e == nil && !p.Silencia(n.Tipo) {
-				if n.Tipo != "mencion" {
-					proximo = finSilencio(p, time.Now())
+				if n.Tipo != "mencion" && n.Tipo != "recordatorio-urgente" {
+					proximo = finSilencio(p, a.ahora())
 				}
 				if proximo == nil {
 					e = a.enviarADispositivos(ctx, n)
@@ -255,7 +267,7 @@ func (a *API) handleCronNotificaciones(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 29*time.Second)
 	defer cancel()
 	var fallos error
-	for _, trabajo := range []func(context.Context) error{a.encolarVencimientos, a.revisarCambiosDrive, a.enviarColaNotificaciones, a.Store.LimpiarStorageArchivados} {
+	for _, trabajo := range []func(context.Context) error{a.encolarVencimientos, a.encolarRecordatoriosPendientes, a.revisarCambiosDrive, a.enviarColaNotificaciones, a.Store.LimpiarStorageArchivados} {
 		paso, terminar := context.WithTimeout(ctx, 7*time.Second)
 		fallos = errors.Join(fallos, trabajo(paso))
 		terminar()
@@ -269,7 +281,7 @@ func (a *API) handleCronNotificaciones(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) encolarVencimientos(ctx context.Context) error {
-	ahora := time.Now()
+	ahora := a.ahora()
 	hoy := store.InicioDiaBogota(ahora)
 	manana := hoy.AddDate(0, 0, 1).Format("2006-01-02")
 	tareas, e := a.Store.TareasPorVencer(ctx, manana)

@@ -28,6 +28,7 @@ type API struct {
 	ModoDemoActivo    bool
 	F5                *EstadoF5
 	claveBorrador     []byte
+	reloj             func() time.Time
 }
 
 func NewAPI(s store.Store, auth AuthVerifier, modoDemoActivo bool) *API {
@@ -202,6 +203,8 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("POST /api/notificaciones/{id}/leida", a.MiddlewareAuth(a.handleLeerNotificaciones, true, false))
 	mux.HandleFunc("GET /api/notificaciones/preferencias", a.MiddlewareAuth(a.handlePreferenciasNotificaciones, true, false))
 	mux.HandleFunc("PUT /api/notificaciones/preferencias", a.MiddlewareAuth(a.handlePreferenciasNotificaciones, true, false))
+	mux.HandleFunc("GET /api/admin/recordatorios", a.MiddlewareAuth(a.handleAdminRecordatorios, true, true))
+	mux.HandleFunc("PUT /api/admin/recordatorios", a.MiddlewareAuth(a.handleAdminRecordatorios, true, true))
 	mux.HandleFunc("GET /api/cron/notificaciones", a.handleCronNotificaciones)
 
 	// F10: adjuntos privados de asignaciones.
