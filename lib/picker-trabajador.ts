@@ -194,7 +194,7 @@ export async function abrirPickerTrabajador(opts: OpcionesPickerTrabajador): Pro
   if (picker.Feature?.SUPPORT_DRIVES) {
     builder = builder.enableFeature(picker.Feature.SUPPORT_DRIVES);
   }
-  const limite = Math.max(1, Math.min(4, opts.maxItems ?? 1));
+  const limite = Math.max(1, Math.min(10, opts.maxItems ?? 1));
   if (opts.multiselect && limite > 1 && picker.Feature?.MULTISELECT_ENABLED) {
     builder = builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
   }

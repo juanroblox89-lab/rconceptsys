@@ -11,7 +11,7 @@ import (
 	"rconceptsys/backend/internal/store"
 )
 
-const maxElementosEntregaDrive = 4
+const maxElementosEntregaDrive = 10
 
 var errEntregaDrivePermisos = errors.New("No pudimos verificar el acceso a un elemento. Compártelo con el Drive del equipo y elígelo en Google Drive o desde la carpeta del trabajo.")
 
@@ -35,7 +35,7 @@ func idElementoEntrega(enlace string) string {
 
 func (a *API) validarEntregaDrive(ctx context.Context, tarea *store.Tarea, elementos []store.ReferenciaDriveTrabajo, tokenSelector string) ([]store.ReferenciaDriveTrabajo, error) {
 	if len(elementos) < 1 || len(elementos) > maxElementosEntregaDrive {
-		return nil, errors.New("Elige entre uno y cuatro archivos o carpetas de Google Drive.")
+		return nil, errors.New("Elige entre uno y diez archivos o carpetas de Google Drive.")
 	}
 	vistos := make(map[string]bool, len(elementos))
 	for i := range elementos {

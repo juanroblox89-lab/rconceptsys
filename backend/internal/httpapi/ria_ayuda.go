@@ -10,7 +10,11 @@ func respuestaAyudaRIA(pregunta string, admin bool) string {
 	pregunta = strings.Trim(strings.ToLower(strings.TrimSpace(pregunta)), "¿?¡!.")
 	switch pregunta {
 	case "tengo una duda sobre cómo usar rconceptsys", "cómo uso rconceptsys", "ayuda", "cómo funciona la app":
-		return "**¿Qué quieres saber de RConcept?** Puedo explicarte cómo entregar un trabajo en /tareas, cambiar el tema en /personalizacion o configurar tus avisos en /configuracion."
+		texto := "**¿Qué quieres saber de RConcept?** Puedo explicarte cómo entregar un trabajo o consultar los que tienes asignados. Prueba: «¿Qué tareas vencen hoy?». Para cambiar algo, revisa y confirma la tarjeta que te muestre."
+		if admin {
+			texto += "\n\nTambién puedes pedir: «Crea una tarea para Andrés: reel de Villa Grande el lunes a las 10», «Anota en Villa Grande que prefieren videos de 30 s» o «¿Qué le falta entregar a Carlos?»."
+		}
+		return texto
 	case "cómo entrego un trabajo":
 		if admin {
 			return "En /tareas puedes **revisar entregas** pendientes y aprobarlas o devolverlas. Para entregar un trabajo que tienes asignado, abre la vista de tus tareas y pulsa **Entregar** en su tarjeta."

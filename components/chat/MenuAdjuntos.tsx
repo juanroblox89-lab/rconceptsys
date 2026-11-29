@@ -252,14 +252,16 @@ export function MenuAdjuntos({
   const escoger = (lista: FileList | null) => {
     if (!lista || lista.length === 0) return;
     const archivos: ArchivoNuevo[] = [];
-    for (const archivo of Array.from(lista).slice(0, 6)) {
+    const errores: string[] = [];
+    for (const archivo of Array.from(lista)) {
       if (archivo.size > MAX_MB * 1024 * 1024) {
-        onError(`${archivo.name} pesa más de ${MAX_MB} MB. Para videos pesados comparte la carpeta de Drive.`);
+        errores.push(`${archivo.name} supera ${MAX_MB} MB.`);
         continue;
       }
       archivos.push({ archivo });
     }
     if (archivos.length > 0) onArchivos(archivos);
+    if (errores.length) onError(errores.join(" "));
     setAbierto(false);
   };
 

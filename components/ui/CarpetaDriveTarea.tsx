@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, FolderOpen } from "lucide-react";
 import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
-import { useState } from "react";
-import { ExternalLink, FolderOpen, FolderPlus } from "lucide-react";
+import { abrirSelectorGoogleDrive } from "@/components/PickerDriveCliente";
 import { api } from "@/lib/api";
-import { Tarea } from "@/lib/types";
+import type { DialogoPicker } from "@/lib/google-picker";
+import type { Tarea } from "@/lib/types";
 import { Boton } from "./Boton";
 import { usePerfilActual } from "../AppShell";
 import { useAviso } from "@/components/ui/Aviso";
@@ -14,51 +16,47 @@ export interface CarpetaDriveTareaProps {
   onActualizada?: (tarea: Tarea) => void;
 }
 
-// Subcarpeta de la tarea en el Drive del equipo (F5).
-// Si ya existe muestra el enlace; si no, el admin puede crearla.
 export function CarpetaDriveTarea({ tarea, onActualizada }: CarpetaDriveTareaProps) {
   const perfil = usePerfilActual();
   const { mostrarAviso } = useAviso();
-  const [creando, setCreando] = useState(false);
-
-  const crear = async () => {
-    setCreando(true);
-    try {
-      const actualizada = await api.adminPostTareaDriveCarpeta(tarea.id, { crear: true });
-      onActualizada?.(actualizada);
-      mostrarAviso({ tipo: "exito", titulo: "Carpeta creada", texto: "La entrega se copiará ahí al marcarla hecha." });
-    } catch (err) {
-      mostrarAviso({
-        tipo: "error",
-        titulo: "No se pudo crear la carpeta",
-        texto: err instanceof Error ? err.message : "Conecta el Drive del equipo en Gestión.",
-      });
-    } finally {
-      setCreando(false);
-    }
-  };
-
-  if (tarea.drive_carpeta_url && /^https:\/\/drive\.google\.com\//i.test(tarea.drive_carpeta_url)) {
-    return (
-      <EnlaceExterno
-        href={tarea.drive_carpeta_url}
-        className="rc-btn rc-btn--secundario rc-btn--sm"
-        title="Abrir la carpeta de la tarea en Drive"
-      >
-        <FolderOpen size={13} strokeWidth={1.9} aria-hidden="true" />
-        Carpeta de la tarea
-        <ExternalLink size={11} strokeWidth={2} aria-hidden="true" />
-      </EnlaceExterno>
-    );
+  const [ocupado, setOcupado] = useState(false);
+  const [vinculada, setVinculada] = useState<{ tarea: number; url: string }>();
+  const dialogoRef = useRef<DialogoPicker | null>(null);
+  const vigenteRef = useRef(true);
+  useEffect(() => {
+    vigenteRef.current = true;
+    return () => { vigenteRef.current = false; dialogoRef.current?.setVisible(false); dialogoRef.current?.dispose?.(); };
+  }, []);
+  function fallo(msg: string) {
+    if (!vigenteRef.current) return;
+    mostrarAviso({ tipo: "error", titulo: "No se pudo elegir la carpeta", texto: msg });
+    setOcupado(false);
   }
-
-  if (!perfil?.es_admin) return null;
-  return (
-    <Boton variante="secundario" tamano="sm" onClick={crear} cargando={creando}
-      title="Crea la subcarpeta de esta tarea en el Drive del equipo"
-    >
-      <FolderPlus size={13} strokeWidth={1.9} aria-hidden="true" />
-      {creando ? "Creando carpeta…" : "Crear carpeta en Drive"}
-    </Boton>
+  async function elegir() {
+    setOcupado(true);
+    try {
+      await abrirSelectorGoogleDrive({ clienteId: tarea.cliente_id ?? undefined, dialogoRef, vigenteRef,
+        onCancelar: () => setOcupado(false), onError: fallo,
+        onSeleccion: async ([ref]) => {
+          if (ref?.tipo !== "carpeta") { fallo("Selecciona una carpeta existente, no un archivo."); return; }
+          try {
+            const actual = await api.adminPostTareaDriveCarpeta(tarea.id, { carpeta_id: ref.id });
+            if (!vigenteRef.current) return;
+            setVinculada({ tarea: tarea.id, url: actual.drive_carpeta_url ?? "" });
+            onActualizada?.(actual);
+            setOcupado(false);
+          } catch (err) { fallo(err instanceof Error ? err.message : "Intenta de nuevo."); }
+        },
+      });
+    } catch (err) { fallo(err instanceof Error ? err.message : "Conecta Drive en Gestión → Equipo."); }
+  }
+  const url = vinculada?.tarea === tarea.id ? vinculada.url : tarea.drive_carpeta_url;
+  if (url && /^https:\/\/drive\.google\.com\//i.test(url)) return (
+    <EnlaceExterno href={url} className="rc-btn rc-btn--secundario rc-btn--sm">
+      <FolderOpen size={14} aria-hidden="true" /> Carpeta de la tarea <ExternalLink size={11} aria-hidden="true" />
+    </EnlaceExterno>
   );
+  return perfil?.es_admin ? <Boton variante="secundario" tamano="sm" onClick={() => void elegir()} cargando={ocupado}>
+    <FolderOpen size={14} aria-hidden="true" /> Elegir carpeta existente
+  </Boton> : <small>Este trabajo no tiene carpeta de Drive vinculada.</small>;
 }

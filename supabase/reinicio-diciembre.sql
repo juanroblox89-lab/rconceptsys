@@ -5,6 +5,7 @@ begin;
 
 -- Adjuntos antes de historial/tareas: 023/025/030. Esto también evita el bloqueo de
 -- borrado de tareas mientras existe un adjunto con un reclamo de purga.
+delete from public.ria_acciones;
 delete from public.tarea_publicaciones;
 delete from public.asignacion_adjuntos;
 delete from public.asignaciones_vistas;
@@ -45,6 +46,7 @@ select * from (values
   ('notificaciones_eventos', (select count(*) from public.notificaciones_eventos)),
   ('piezas', (select count(*) from public.piezas)),
   ('push_enviados', (select count(*) from public.push_enviados)),
+  ('ria_acciones', (select count(*) from public.ria_acciones)),
   ('ria_consultas_grupo', (select count(*) from public.ria_consultas_grupo)),
   ('ria_mensajes', (select count(*) from public.ria_mensajes)),
   ('ria_uso_diario', (select count(*) from public.ria_uso_diario)),

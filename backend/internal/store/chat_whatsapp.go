@@ -40,7 +40,7 @@ func (m *MemoryStore) citaChatLocked(id *int64) *CitaChat {
 	return nil
 }
 
-func (m *MemoryStore) EnviarChat(_ context.Context, autorID, cuerpo string, respuesta *int64, adjuntos []int64) (*ChatMensaje, error) {
+func (m *MemoryStore) EnviarChat(_ context.Context, autorID, cuerpo string, respuesta *int64, adjuntos []int64, tarea ...int64) (*ChatMensaje, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := m.perfiles[autorID]
@@ -66,7 +66,16 @@ func (m *MemoryStore) EnviarChat(_ context.Context, autorID, cuerpo string, resp
 		}
 		vistos[id] = true
 	}
-	msg := &ChatMensaje{ID: m.nextMsgID, AutorID: autorID, Cuerpo: cuerpo, CreadoEn: time.Now(), RespuestaAID: respuesta}
+	var tareaID *int64
+	if len(tarea) > 0 && tarea[0] > 0 {
+		t := m.tareas[tarea[0]]
+		if t == nil || t.ArchivadoEn != nil || (!p.EsAdmin && t.AsignadoA != autorID) {
+			return nil, ErrNotFound
+		}
+		id := t.ID
+		tareaID = &id
+	}
+	msg := &ChatMensaje{TareaID: tareaID, ID: m.nextMsgID, AutorID: autorID, Cuerpo: cuerpo, CreadoEn: time.Now(), RespuestaAID: respuesta}
 	m.nextMsgID++
 	m.mensajes = append(m.mensajes, msg)
 	for _, id := range adjuntos {

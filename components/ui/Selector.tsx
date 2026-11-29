@@ -3,9 +3,10 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import { Avatar } from "./Avatar";
 import styles from "./controles.module.css";
 
-export type OpcionSelector = { valor: string | number; etiqueta: string; disabled?: boolean };
+export type OpcionSelector = { valor: string | number; etiqueta: string; disabled?: boolean; avatar?: { identidad: string | number; nombre: string; src?: string } };
 export function Selector({ id, etiqueta, valor = '', opciones, onCambio, disabled, requerido, className = '', estilo, errorId }: {
   id?: string; etiqueta: string; valor?: string | number; opciones: OpcionSelector[]; onCambio?: (valor: string) => void;
   disabled?: boolean; requerido?: boolean; className?: string; estilo?: CSSProperties; errorId?: string;
@@ -18,6 +19,7 @@ export function Selector({ id, etiqueta, valor = '', opciones, onCambio, disable
   const [menu, setMenu] = useState<CSSProperties>();
   const [activo, setActivo] = useState(-1);
   const elegido = opciones.findIndex(o => String(o.valor) === String(valor));
+  const avatar = opciones[elegido]?.avatar;
   const indices = opciones.flatMap((o, i) => o.disabled ? [] : [i]);
   const abierto = Boolean(menu) && !disabled;
 
@@ -79,11 +81,11 @@ export function Selector({ id, etiqueta, valor = '', opciones, onCambio, disable
       aria-controls={abierto ? listaId : undefined} aria-activedescendant={abierto && activo >= 0 ? `${listaId}-${activo}` : undefined}
       data-valor={valor} aria-required={requerido} aria-invalid={Boolean(errorId) || undefined} aria-describedby={errorId} disabled={disabled}
       className={`${styles.control} ${styles.selector} ${className}`} style={estilo} onBlur={() => setMenu(undefined)} onKeyDown={teclado} onClick={() => abierto ? setMenu(undefined) : abrir()}>
-      <span>{opciones[elegido]?.etiqueta ?? 'Seleccionar'}</span><ChevronDown size={15} aria-hidden="true" />
+      <span className={styles.selectorIdentidad}>{avatar && <Avatar {...avatar} tamano={20} aria-hidden="true" />}<span>{opciones[elegido]?.etiqueta ?? 'Seleccionar'}</span></span><ChevronDown size={15} aria-hidden="true" />
     </button>
     {abierto && createPortal(<ul ref={lista} id={listaId} role="listbox" aria-label={etiqueta} className={styles.lista} style={menu} onMouseDown={e => e.preventDefault()}>
-      {opciones.map(({ valor, etiqueta, disabled }, i) => <li key={valor} id={`${listaId}-${i}`} role="option" aria-selected={elegido === i} aria-disabled={disabled || undefined} data-activo={activo === i}
-        onPointerMove={e => { if (!disabled && e.pointerType === 'mouse') setActivo(i); }} onClick={() => elegir(i)}><span>{etiqueta}</span>{elegido === i && <Check size={15} aria-hidden="true" />}</li>)}
+      {opciones.map(({ valor, etiqueta, disabled, avatar }, i) => <li key={valor} id={`${listaId}-${i}`} role="option" aria-selected={elegido === i} aria-disabled={disabled || undefined} data-activo={activo === i}
+        onPointerMove={e => { if (!disabled && e.pointerType === 'mouse') setActivo(i); }} onClick={() => elegir(i)}><span className={styles.selectorIdentidad}>{avatar && <Avatar {...avatar} tamano={20} aria-hidden="true" />}<span>{etiqueta}</span></span>{elegido === i && <Check size={15} aria-hidden="true" />}</li>)}
     </ul>, document.body)}
   </>;
 }

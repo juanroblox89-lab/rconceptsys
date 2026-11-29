@@ -666,6 +666,14 @@ a.tarjeta:hover {
 
 .pendienteEstado {
   color: var(--rc-azul-texto);
+  white-space: nowrap;
+}
+
+.progresoChat {
+  inline-size: 2.5rem;
+  block-size: .5rem;
+  flex: none;
+  accent-color: var(--rc-azul-texto);
 }
 
 .pendienteError {

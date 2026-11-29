@@ -24,6 +24,7 @@ export interface Perfil {
 export interface CitaChat { autor: string; extracto: string }
 
 export interface ChatMensaje {
+  tarea_id?: number;
   respuesta_a_id?: number | null;
   cita?: CitaChat | null;
   es_ria?: boolean;
@@ -245,7 +246,19 @@ export interface FichaClienteDatos {
 
 export type UnidadTrabajo = 'trabajo' | 'minuto';
 
+export interface EspecificacionesTrabajo {
+  permite_guion: boolean;
+  requiere_guion: boolean;
+  requiere_entrega_drive: boolean;
+  permite_enlaces_publicacion: boolean;
+  requiere_hora_limite: boolean;
+  hora_limite_defecto: string;
+  adjuntos_maximos: number;
+  modo_entrega: 'drive' | 'enlace' | 'drive_y_enlace';
+}
+
 export interface TipoTrabajo {
+  especificaciones?: EspecificacionesTrabajo;
   id: number;
   clave: string;
   nombre: string;
@@ -308,7 +321,7 @@ export interface TareaHistorialItem {
   tarea_id: number;
   actor_id?: string | null;
   actor_nombre?: string;
-  evento: 'entrega_enviada' | 'entrega_retirada' | 'entrega_rechazada' | 'entrega_aceptada' | 'pedido_de_nuevo';
+  evento: 'entrega_enviada' | 'entrega_retirada' | 'entrega_rechazada' | 'entrega_aceptada' | 'pedido_de_nuevo' | 'comentario';
   detalle: string;
   metodo_entrega?: MetodoEntrega | null;
   enlace_medios?: string | null;

@@ -181,10 +181,10 @@ export const api = {
     if (limite && limite > 0) q.set('limite', limite.toString());
     return fetchApi<ChatMensaje[]>(`/api/chat?${q.toString()}`);
   },
-  postChat: (cuerpo: string, adjuntos?: number[], respuesta_a_id?: number | null) =>
+  postChat: (cuerpo: string, adjuntos?: number[], respuesta_a_id?: number | null, tarea_id?: number) =>
     fetchApi<ChatMensaje>('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ cuerpo, adjuntos: adjuntos ?? [], respuesta_a_id }),
+      body: JSON.stringify({ cuerpo, adjuntos: adjuntos ?? [], respuesta_a_id, tarea_id }),
     }),
   patchChatMensaje: (id: number, cuerpo: string) =>
     fetchApi<ChatMensaje>(`/api/chat/${id}`, {
@@ -212,11 +212,21 @@ export const api = {
     fetchApi<{ id: number; rol: 'user' | 'assistant'; cuerpo: string; creado_en: string; editado_en?: string | null }>(`/api/ria/${id}/restaurar`, {
       method: 'POST',
     }),
-  postChatAdjunto: (archivo: File, duracionSeg?: number) => {
-    const fd = new FormData();
-    fd.append('archivo', archivo);
-    if (duracionSeg && duracionSeg > 0) fd.append('duracion_seg', String(Math.round(duracionSeg)));
-    return fetchApi<ChatAdjunto>('/api/chat/adjuntos', { method: 'POST', body: fd });
+  postChatAdjunto: async (archivo: File, duracionSeg?: number, progreso?: (avance: number) => void) => {
+    const base = '/api/chat/subidas';
+    const reserva = await fetchApi<{ id: string; token: string; parte_bytes: number }>(base, {
+      method: 'POST', body: JSON.stringify({ nombre: archivo.name, mime: archivo.type, tamano: archivo.size, duracion_seg: duracionSeg === undefined ? undefined : Math.round(duracionSeg) }),
+    });
+    const ruta = `${base}/${reserva.id}`;
+    const headers = { 'Content-Type': 'application/octet-stream', 'X-Subida-Chat': reserva.token };
+    for (let offset = 0, indice = 0; offset < archivo.size; offset += reserva.parte_bytes, indice++) {
+      const parte = archivo.slice(offset, offset + reserva.parte_bytes);
+      await fetchApi(`${ruta}/partes/${indice}`, { method: 'PUT', headers, body: parte });
+      progreso?.(Math.round((offset + parte.size) / archivo.size * 95));
+    }
+    const adjunto = await fetchApi<ChatAdjunto>(`${ruta}/finalizar`, { method: 'POST', headers });
+    progreso?.(100);
+    return adjunto;
   },
   postChatAdjuntoDrive: (nombre: string, url: string) =>
     fetchApi<ChatAdjunto>('/api/chat/adjuntos', {
@@ -300,7 +310,6 @@ export const api = {
   adminConectarDrive: () => fetchApi<{ url: string }>('/api/admin/drive/conectar', { method: 'POST' }),
   adminDesconectarDrive: () =>
     fetchApi<{ mensaje: string }>('/api/admin/drive/desconectar', { method: 'POST' }),
-  adminOrganizarDrive: () => fetchApi<{ clientes_listos: number; clientes_pendientes: number[] }>('/api/admin/drive/organizar', { method: 'POST', body: '{}' }),
   adminSimularMovimientosDrive: () => fetchApi<PlanDrive>('/api/admin/drive/migrar-carpetas', { method: 'POST', body: '{}' }),
   adminMoverCarpetasDrive: (huella: string) => fetchApi<ResultadoMovimientoDrive>('/api/admin/drive/migrar-carpetas', { method: 'POST', body: JSON.stringify({ huella }) }),
   adminGetDriveArchivos: (filtros?: { carpeta?: string; buscar?: string }) => {
@@ -309,7 +318,7 @@ export const api = {
     if (filtros?.buscar) q.set('buscar', filtros.buscar);
     return fetchApi<DriveArchivo[]>(`/api/admin/drive/archivos?${q.toString()}`);
   },
-  adminPostTareaDriveCarpeta: (tareaId: number, datos: { crear?: boolean; carpeta_id?: string; enlace?: string }) =>
+  adminPostTareaDriveCarpeta: (tareaId: number, datos: { carpeta_id: string }) =>
     fetchApi<Tarea>(`/api/admin/tareas/${tareaId}/drive-carpeta`, {
       method: 'POST',
       body: JSON.stringify(datos),

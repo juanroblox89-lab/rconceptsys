@@ -24,6 +24,9 @@ func (t *Tarea) PlazoEntrega() *time.Time {
 		return nil
 	}
 	hora := HoraLimitePredeterminada
+	if t.HoraLimite == "" && !t.Tipo.Reglas().RequiereHoraLimite {
+		return nil
+	}
 	if len(t.HoraLimite) >= 5 {
 		hora = t.HoraLimite[:5]
 	}

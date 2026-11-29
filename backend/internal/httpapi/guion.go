@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -12,17 +11,15 @@ import (
 // como pares JSON de 12 bytes, más margen para el resto de la asignación.
 const maxBytesDatosTarea = 256 * 1024
 
-func validarGuion(w http.ResponseWriter, valor string) (string, bool) {
+func normalizarGuion(valor string) (string, *falloFlujo) {
 	texto := strings.TrimSpace(valor)
 	if utf8.RuneCountInString(texto) > store.MaxCaracteresGuion {
-		ResponderError(w, 400, "guion_largo", "El guion no puede superar los 20.000 caracteres.")
-		return "", false
+		return "", problemaFlujo(400, "guion_largo", "El guion no puede superar los 20.000 caracteres.")
 	}
 	if strings.ContainsRune(texto, 0) {
-		ResponderError(w, 400, "guion_invalido", "El guion contiene un carácter no válido. Pégalo como texto plano.")
-		return "", false
+		return "", problemaFlujo(400, "guion_invalido", "El guion contiene un carácter no válido. Pégalo como texto plano.")
 	}
-	return texto, true
+	return texto, nil
 }
 
 func cuerpoAvisoConGuion(cuerpo string, t *store.Tarea) string {

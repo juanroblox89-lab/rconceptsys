@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -19,9 +20,37 @@ const modeloRIARespaldo = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 const baseNVIDIA = "https://integrate.api.nvidia.com/v1"
 
 type riaMensajeModelo struct {
-	Rol   string `json:"role"`
-	Texto string `json:"content"`
+	Rol    string       `json:"role"`
+	Texto  string       `json:"content"`
+	Tools  []riaLlamada `json:"tool_calls,omitempty"`
+	ToolID string       `json:"tool_call_id,omitempty"`
 }
+type riaFuncion struct {
+	Nombre string `json:"name"`
+	Args   string `json:"arguments"`
+}
+type riaLlamada struct {
+	ID      string     `json:"id"`
+	Tipo    string     `json:"type"`
+	Funcion riaFuncion `json:"function"`
+}
+type riaDefFuncion struct {
+	Nombre      string         `json:"name"`
+	Descripcion string         `json:"description"`
+	Esquema     map[string]any `json:"parameters"`
+}
+type riaDefHerramienta struct {
+	Tipo    string        `json:"type"`
+	Funcion riaDefFuncion `json:"function"`
+}
+type riaDecision struct {
+	Texto           string
+	Llamadas        []riaLlamada
+	SinHerramientas bool
+}
+
+var errRIAToolsNoAdmitidas = errors.New("el proveedor rechazó las herramientas")
+
 type riaProveedor struct {
 	base, clave, modelo string
 	nvidia              bool
@@ -61,39 +90,83 @@ func modeloRIADesdeEntorno() riaModelo {
 	}
 }
 
+// inferir consume SSE y entrega una decisión completa: nunca se publica el
+// preámbulo de una ronda que termina solicitando herramientas.
+func (m riaModelo) inferir(ctx context.Context, mensajes []riaMensajeModelo, tools []riaDefHerramienta) (riaDecision, error) {
+	d, _, err := m.elegirProveedor(ctx, mensajes, tools)
+	return d, err
+}
+
+// responder preserva el contrato de texto de los consumidores sin tools.
 func (m riaModelo) responder(ctx context.Context, mensajes []riaMensajeModelo, emitir func(string) error) error {
-	emitio, reintentar, err := m.leer(ctx, m.principal, mensajes, emitir)
-	if err == nil || emitio || !reintentar || ctx.Err() != nil {
+	d, fragmentos, err := m.elegirProveedor(ctx, mensajes, nil)
+	if err != nil {
 		return err
+	}
+	if d.Texto == strings.Join(fragmentos, "") {
+		for _, frag := range fragmentos {
+			if e := emitir(frag); e != nil {
+				return e
+			}
+		}
+		return nil
+	}
+	return emitir(d.Texto)
+}
+
+func (m riaModelo) elegirProveedor(ctx context.Context, mensajes []riaMensajeModelo, tools []riaDefHerramienta) (riaDecision, []string, error) {
+	d, f, err := m.leer(ctx, m.principal, mensajes, tools)
+	if err == nil || ctx.Err() != nil {
+		return d, f, err
 	}
 	claves := m.clavesNVIDIA
 	if len(claves) == 0 {
-		return errors.New("respaldo no configurado")
+		return d, nil, err
 	}
 	inicio := int((turnoNVIDIA.Add(1) - 1) % uint64(len(claves)))
+	sinTools := false
 	for i := range claves {
 		p := m.respaldo
 		p.clave = claves[(inicio+i)%len(claves)]
-		// Reparte el tiempo restante para que un timeout no deje sin turno a las demás claves.
 		if limite, ok := ctx.Deadline(); ok {
 			cuota := time.Until(limite) / time.Duration(len(claves)-i)
 			if cuota > 0 && cuota < p.espera {
 				p.espera = cuota
 			}
 		}
-		emitio, _, err = m.leer(ctx, p, mensajes, emitir)
-		if err == nil || emitio || ctx.Err() != nil {
-			return err
+		if !sinTools {
+			d, f, err = m.leer(ctx, p, mensajes, tools)
+			sinTools = len(tools) > 0 && errors.Is(err, errRIAToolsNoAdmitidas)
+		}
+		if sinTools && ctx.Err() == nil {
+			limpio := make([]riaMensajeModelo, 0, len(mensajes))
+			for _, msg := range mensajes {
+				if len(msg.Tools) == 0 && msg.Rol != "tool" {
+					limpio = append(limpio, msg)
+				}
+			}
+			if len(limpio) > 0 && limpio[0].Rol == "system" {
+				limpio[0].Texto += " En este respaldo no tienes herramientas. No afirmes haber consultado ni guardado datos."
+			}
+			d, f, err = m.leer(ctx, p, limpio, nil)
+			d.SinHerramientas = true
+		}
+		if err == nil || ctx.Err() != nil {
+			return d, f, err
 		}
 	}
-	return err
+	return d, nil, err
 }
 
-func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensajeModelo, emitir func(string) error) (emitio, reintentar bool, err error) {
+func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensajeModelo, tools []riaDefHerramienta) (riaDecision, []string, error) {
+	fail := func(e error) (riaDecision, []string, error) { return riaDecision{}, nil, e }
 	if p.base == "" || p.clave == "" {
-		return false, true, errors.New("proveedor no configurado")
+		return fail(errors.New("proveedor no configurado"))
 	}
 	parametros := map[string]any{"model": p.modelo, "messages": mensajes, "stream": true, "max_tokens": 4096}
+	if len(tools) > 0 {
+		parametros["tools"], parametros["tool_choice"] = tools, "auto"
+	}
 	if p.nvidia {
 		parametros["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
 	} else {
@@ -101,11 +174,10 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 	}
 	raw, err := json.Marshal(parametros)
 	if err != nil {
-		return false, false, err
+		return fail(err)
 	}
 	vida, cancel := context.WithCancel(ctx)
 	defer cancel()
-	// Presupuesto hasta el primer fragmento útil, incluso si el proveedor envía cabeceras o razonamiento antes.
 	espera := p.espera
 	if espera <= 0 {
 		espera = 6 * time.Second
@@ -118,28 +190,31 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 	}
 	req, err := http.NewRequestWithContext(vida, http.MethodPost, base+"/chat/completions", bytes.NewReader(raw))
 	if err != nil {
-		return false, true, errors.New("URL del proveedor inválida")
+		return fail(errors.New("URL del proveedor inválida"))
 	}
 	req.Header.Set("Authorization", "Bearer "+p.clave)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 	res, err := m.cliente.Do(req)
 	if err != nil {
-		if errors.Is(vida.Err(), context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return false, true, errors.New("se agotó o canceló la espera del proveedor")
-		}
-		return false, true, errors.New("no se pudo conectar con el proveedor")
+		return fail(errors.New("no se pudo completar la conexión con el proveedor"))
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return false, res.StatusCode >= 500 || res.StatusCode == 429 || res.StatusCode == 408 || res.StatusCode == 401 || res.StatusCode == 403, fmt.Errorf("estado del proveedor: %d", res.StatusCode)
+	if res.StatusCode != 200 {
+		if len(tools) > 0 && (res.StatusCode == 400 || res.StatusCode == 422 || res.StatusCode == 501) {
+			return fail(errRIAToolsNoAdmitidas)
+		}
+		return fail(fmt.Errorf("estado del proveedor: %d", res.StatusCode))
 	}
 	if !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-		return false, true, errors.New("el proveedor no inició SSE")
+		return fail(errors.New("el proveedor no inició SSE"))
 	}
 	s := bufio.NewScanner(res.Body)
 	s.Buffer(make([]byte, 4096), 256*1024)
-	var puntos int
+	llamadas := map[int]riaLlamada{}
+	var trozos []string
+	var texto strings.Builder
+	var completa, util bool
 	for s.Scan() {
 		linea := s.Text()
 		if !strings.HasPrefix(linea, "data:") {
@@ -147,15 +222,17 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 		}
 		dato := strings.TrimSpace(strings.TrimPrefix(linea, "data:"))
 		if dato == "[DONE]" {
-			if emitio {
-				return true, false, nil
-			}
-			return false, true, errors.New("respuesta vacía")
+			completa = true
+			break
 		}
 		var d struct {
 			Choices []struct {
 				Delta struct {
 					Texto string `json:"content"`
+					Tools []struct {
+						Indice int `json:"index"`
+						riaLlamada
+					} `json:"tool_calls"`
 				} `json:"delta"`
 				Fin *string `json:"finish_reason"`
 			} `json:"choices"`
@@ -165,31 +242,90 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 			continue
 		}
 		if len(d.Error) > 0 && string(d.Error) != "null" {
-			return emitio, !emitio, errors.New("error del proveedor durante SSE")
+			info := strings.ToLower(string(d.Error))
+			if len(tools) > 0 && (strings.Contains(info, "tool") || strings.Contains(info, "function calling")) {
+				return fail(errRIAToolsNoAdmitidas)
+			}
+			return fail(errors.New("error del proveedor durante SSE"))
 		}
 		if len(d.Choices) == 0 {
 			continue
 		}
 		c := d.Choices[0]
+		if !util && (strings.TrimSpace(c.Delta.Texto) != "" || len(c.Delta.Tools) > 0) {
+			util = true
+			reloj.Stop()
+		}
 		if c.Delta.Texto != "" {
-			puntos += len([]rune(c.Delta.Texto))
-			if puntos > 20000 {
-				return emitio, false, errors.New("respuesta demasiado larga")
+			texto.WriteString(c.Delta.Texto)
+			trozos = append(trozos, c.Delta.Texto)
+			if texto.Len() > 80*1024 {
+				return fail(errors.New("respuesta demasiado larga"))
 			}
-			if !emitio {
-				reloj.Stop()
-			}
-			if e := emitir(c.Delta.Texto); e != nil {
-				return emitio, false, e
-			}
-			emitio = true
 		}
-		if c.Fin != nil && emitio {
-			return true, false, nil
+		for _, t := range c.Delta.Tools {
+			if t.Indice < 0 || t.Indice >= 12 || len(tools) == 0 {
+				return fail(errors.New("llamada inesperada"))
+			}
+			l := llamadas[t.Indice]
+			if t.ID != "" {
+				l.ID = t.ID
+			}
+			l.Tipo = "function"
+			l.Funcion.Nombre += t.Funcion.Nombre
+			l.Funcion.Args += t.Funcion.Args
+			if len(l.ID) > 256 || len(l.Funcion.Nombre) > 128 || len(l.Funcion.Args) > maxBytesDatosTarea {
+				return fail(errors.New("llamada demasiado larga"))
+			}
+			llamadas[t.Indice] = l
+		}
+		if c.Fin != nil && *c.Fin != "" {
+			if len(llamadas) > 0 && *c.Fin != "tool_calls" && *c.Fin != "stop" {
+				return fail(errors.New("llamada incompleta"))
+			}
+			completa = true
+			break
 		}
 	}
-	if s.Err() != nil {
-		return emitio, !emitio, errors.New("no se pudo leer la respuesta del proveedor")
+	if !completa {
+		return fail(errors.New("la respuesta se interrumpió"))
 	}
-	return emitio, !emitio, errors.New("la respuesta se interrumpió")
+	d := riaDecision{Texto: quitarRazonamientoRIA(texto.String())}
+	indices := make([]int, 0, len(llamadas))
+	for i := range llamadas {
+		indices = append(indices, i)
+	}
+	sort.Ints(indices)
+	ids := map[string]bool{}
+	for _, i := range indices {
+		l := llamadas[i]
+		if l.ID == "" {
+			l.ID = fmt.Sprintf("ria_%d_%d", time.Now().UnixNano(), i)
+		}
+		if ids[l.ID] || l.Funcion.Nombre == "" {
+			return fail(errors.New("llamada inválida"))
+		}
+		ids[l.ID] = true
+		d.Llamadas = append(d.Llamadas, l)
+	}
+	if strings.TrimSpace(d.Texto) == "" && len(d.Llamadas) == 0 {
+		return fail(errors.New("respuesta vacía"))
+	}
+	return d, trozos, nil
+}
+
+func quitarRazonamientoRIA(texto string) string {
+	// El proveedor puede poner pensamiento en content en vez de reasoning_content.
+	for {
+		bajo := strings.ToLower(texto)
+		i := strings.Index(bajo, "<think>")
+		if i < 0 {
+			return texto
+		}
+		j := strings.Index(bajo[i:], "</think>")
+		if j < 0 {
+			return texto[:i]
+		}
+		texto = texto[:i] + texto[i+j+len("</think>"):]
+	}
 }

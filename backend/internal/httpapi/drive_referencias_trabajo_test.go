@@ -109,13 +109,13 @@ func TestResolverRutaDriveYCacheSinExponerTokens(t *testing.T) {
 
 	const mimeFolder = "application/vnd.google-apps.folder"
 	nodos := map[string]carpetaPrueba{
-		"root":       {ID: "my_drive_id", Name: "My Drive", Mime: mimeFolder},
-		"rc_root":    {ID: "rc_root", Name: "Rohlfing concept", Mime: mimeFolder, Parents: []string{"my_drive_id"}},
-		"rc_clients": {ID: "rc_clients", Name: "Clientes", Mime: mimeFolder, Parents: []string{"rc_root"}},
+		"root":         {ID: "my_drive_id", Name: "My Drive", Mime: mimeFolder},
+		"rc_root":      {ID: "rc_root", Name: "Rohlfing concept", Mime: mimeFolder, Parents: []string{"my_drive_id"}},
+		"rc_clients":   {ID: "rc_clients", Name: "Clientes", Mime: mimeFolder, Parents: []string{"rc_root"}},
 		"sixtina":      {ID: "sixtina", Name: "La Sixtina", Mime: mimeFolder, Parents: []string{"rc_clients"}},
 		"entrega_clip": {ID: "entrega_clip", Name: "Clips campaña marzo", Mime: mimeFolder, Parents: []string{"sixtina"}},
-		"ciclo_a":    {ID: "ciclo_a", Name: "Ciclo A", Mime: mimeFolder, Parents: []string{"ciclo_b"}},
-		"ciclo_b":    {ID: "ciclo_b", Name: "Ciclo B", Mime: mimeFolder, Parents: []string{"ciclo_a"}},
+		"ciclo_a":      {ID: "ciclo_a", Name: "Ciclo A", Mime: mimeFolder, Parents: []string{"ciclo_b"}},
+		"ciclo_b":      {ID: "ciclo_b", Name: "Ciclo B", Mime: mimeFolder, Parents: []string{"ciclo_a"}},
 	}
 	for i := 1; i <= 15; i++ {
 		padres := []string{"my_drive_id"}
@@ -207,7 +207,7 @@ func TestResolverRutaDriveYCacheSinExponerTokens(t *testing.T) {
 	creadaRes := doRequest(rutas, "POST", "/api/admin/tareas", admin, map[string]any{
 		"tipo_id": 1, "cliente_id": cliente.ID, "asignado_a": editor, "forzar": true, "titulo": "Trabajo con ruta", "fecha_limite": "2026-12-05",
 		"drive_referencias": []map[string]any{
-			{"id": "entrega_clip", "nombre": "Carpeta del trabajo", "url": "https://drive.google.com/drive/folders/entrega_clip", "tipo": "carpeta"},
+			{"id": "entrega_clip", "nombre": ref.Nombre, "ruta": ref.Ruta, "url": ref.URL, "tipo": ref.Tipo},
 		},
 	})
 	if creadaRes.Code != 201 {

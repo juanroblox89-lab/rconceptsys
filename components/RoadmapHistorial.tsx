@@ -137,6 +137,8 @@ export function construirPasosRoadmap(tarea: Tarea): PasoRoadmap[] {
               ? (h.cantidad ?? (h === aprobacionVigente ? tarea.cantidad_aceptada : null) ?? null)
               : null,
         });
+      } else if (h.evento === "comentario") {
+        pasos.push({ id: `hist-${h.id}`, orden, titulo: "Comentario", tono: "inicio", fecha: h.creado_en, actor: h.actor_nombre, nota: h.detalle });
       } else if (h.evento === "pedido_de_nuevo") {
         pasos.push({
           id: `hist-${h.id}`, orden, titulo: "Se pidió rehacer", tono: "retirada",

@@ -1,5 +1,6 @@
 "use client";
 
+import { opcionPersona } from "@/lib/avatar-identidad";
 import { CampoFecha } from "@/components/ui/CamposEspeciales";
 import { CabeceraPagina } from "@/components/ui/CabeceraPagina";
 import { Selector, opcionesSelector } from "@/components/ui/Selector";
@@ -114,12 +115,7 @@ export default function AsignacionesPage() {
       <div className={`${styles.filtros} ${filtrosAbiertos ? styles.filtrosAbiertos : ""}`}>
         <div className={styles.campo}>
           <span className={styles.campoEtiqueta}>Persona</span>
-          <Selector etiqueta="Persona" valor={persona} onCambio={seleccion => setPersona(seleccion)}  opciones={opcionesSelector(<><option value="">Todas</option>
-            {miembros.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}</>)} />
+          <Selector etiqueta="Persona" valor={persona} onCambio={seleccion => setPersona(seleccion)}  opciones={[{valor:"", etiqueta:"Todas las personas"}, ...miembros.map(opcionPersona)]} />
          </div>
         <div className={styles.campo}>
           <span className={styles.campoEtiqueta}>Estado</span>

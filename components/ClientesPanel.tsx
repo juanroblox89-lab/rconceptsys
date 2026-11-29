@@ -4,6 +4,7 @@ import { CabeceraPagina } from "@/components/ui/CabeceraPagina";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Plus, Search } from "lucide-react";
+import { avatarCliente } from "@/lib/avatar-identidad";
 import { api } from "@/lib/api";
 import type { Cliente } from "@/lib/types";
 import { usePerfilActual } from "./AppShell";
@@ -13,12 +14,7 @@ import { Esqueleto } from "@/components/ui/Esqueleto";
 import styles from "./FlujoTrabajo.module.css";
 
 export function FotoCliente({ cliente, grande = false }: { cliente: Cliente; grande?: boolean }) {
-  const [fallo, setFallo] = useState("");
-  const src = cliente.foto_url ?? "";
-  const segura = /^https:\/\//i.test(src) || /^\/api\/admin\/clientes\/\d+\/foto\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(src);
-  const iniciales = cliente.nombre.trim().split(/\s+/).slice(0, 2).map(n => n[0]).join("").toLocaleUpperCase("es");
-  return <Avatar src={segura && src !== fallo ? src.replace(/^\/api\/admin\/clientes\//, "/api/clientes/") : undefined} iniciales={iniciales} alt="" tamano={40}
-    className={grande ? styles.fotoGrande : undefined} onError={() => setFallo(src)} />;
+  return <Avatar {...avatarCliente(cliente)} alt="" tamano={grande ? 40 : 28} className={grande ? styles.fotoGrande : undefined} />;
 }
 
 function normalizar(s: string) { return s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es").trim(); }

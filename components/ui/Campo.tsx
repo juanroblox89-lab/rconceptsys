@@ -1,6 +1,6 @@
 "use client";
 
-import { Selector, opcionesSelector } from "./Selector";
+import { Selector, opcionesSelector, type OpcionSelector } from "./Selector";
 import React, { forwardRef, useId } from "react";
 
 export interface CampoProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -9,7 +9,7 @@ export interface CampoProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
   error?: string;
   pildora?: boolean;
   como?: "input" | "select" | "textarea";
-  opciones?: Array<{ valor: string | number; etiqueta: string; disabled?: boolean }>;
+  opciones?: OpcionSelector[];
   filas?: number;
   contenedorClassName?: string;
   inputClassName?: string;

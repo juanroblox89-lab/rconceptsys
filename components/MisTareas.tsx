@@ -1,5 +1,6 @@
 "use client";
 
+import { reglasTrabajo } from "@/lib/especificaciones-trabajo";
 import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
@@ -17,7 +18,7 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { IconoWhatsApp } from "@/components/ui/IconoWhatsApp";
 import { AvisoCuentaDrive } from "@/components/ui/AvisoCuentaDrive";
-import { BotonArchivoTrabajo, CampoPublicaciones, enlacesDeTexto, trabajoDeVideo } from "./AccionesDiciembre";
+import { BotonArchivoTrabajo, CampoPublicaciones, enlacesDeTexto } from "./AccionesDiciembre";
 import { fechaEntrega } from "@/lib/fecha-entrega";
 import { api } from "@/lib/api";
 import { DriveArchivo, MetodoEntrega, ReferenciaDriveTrabajo, Tarea } from "@/lib/types";
@@ -397,6 +398,11 @@ export function MisTareas() {
     }
   };
 
+  const reglasEntrega = reglasTrabajo(modalTarea?.tipo);
+  const soloEnlace = reglasEntrega.modo_entrega === "enlace";
+  const soloDrive = reglasEntrega.requiere_entrega_drive || reglasEntrega.modo_entrega === "drive_y_enlace";
+  const metodoEfectivo = soloDrive ? "drive" : metodoEntrega;
+  const exigeEnlace = soloEnlace || reglasEntrega.modo_entrega === "drive_y_enlace";
   const errorEnlace = enlaceManual.trim() ? errorEnlaceDrive(enlaceManual) : null;
 
   const handleMarcarHecha = async () => {
@@ -404,7 +410,11 @@ export function MisTareas() {
 
     let elementosFinales: ReferenciaDriveTrabajo[] | undefined;
 
-    if (metodoEntrega === "drive") {
+    const enlaces = enlacesDeTexto(publicaciones);
+    if (exigeEnlace && (!enlaces.length || (soloEnlace && enlaces.length !== 1))) {
+      setErrorPicker("Pega el enlace del video publicado para entregar."); return;
+    }
+    if (!soloEnlace && metodoEfectivo === "drive") {
       const lista = [...seleccionDrive];
       if (mostrarPegar && enlaceManual.trim()) {
         if (lista.length >= MAX_ELEMENTOS_ENTREGA_DRIVE) {
@@ -461,8 +471,8 @@ export function MisTareas() {
     try {
       const primero = elementosFinales?.[0];
       await api.postTareaHecha(modalTarea.id, nota.trim() || undefined, cantNum, primero?.url, {
-        metodo_entrega: metodoEntrega,
-        ...(trabajoDeVideo(modalTarea) && (publicaciones.trim() || modalTarea.publicaciones?.length) ? { publicaciones: enlacesDeTexto(publicaciones) } : {}),
+        metodo_entrega: soloEnlace ? undefined : metodoEfectivo,
+        ...(reglasEntrega.permite_enlaces_publicacion && (enlaces.length || modalTarea.publicaciones?.length) ? { publicaciones: enlaces } : {}),
         entrega_nombre: primero?.nombre,
         entrega_tipo: primero?.tipo,
         ...(elementosFinales ? { entrega_drive: elementosFinales } : {}),
@@ -743,7 +753,7 @@ export function MisTareas() {
             )}
 
             {/* Selector segmentado de método de entrega */}
-            <div
+            {!soloEnlace && !soloDrive && <div
               className={styles.entregaMetodoGrupo}
               role="radiogroup"
               aria-label="Método de entrega"
@@ -790,9 +800,9 @@ export function MisTareas() {
                 <IconoWhatsApp size={15} />
                 Entrega por WhatsApp
               </button>
-            </div>
+            </div>}
 
-            {metodoEntrega === "drive" ? (
+            {!soloEnlace && (metodoEfectivo === "drive" ? (
               <div className={styles.driveBloque}>
                 {seleccionDrive.length > 0 && (
                   <>
@@ -1044,9 +1054,10 @@ export function MisTareas() {
                   </p>
                 )}
               </div>
-            )}
+            ))}
 
-            {trabajoDeVideo(modalTarea) && <CampoPublicaciones valor={publicaciones} onCambio={setPublicaciones} disabled={enviando} />}
+            {soloEnlace ? <Campo etiqueta="Enlace del video publicado" type="url" placeholder="https://…" value={publicaciones} onChange={e => setPublicaciones(e.target.value)} disabled={enviando} /> : reglasEntrega.permite_enlaces_publicacion && <CampoPublicaciones valor={publicaciones} onCambio={setPublicaciones} disabled={enviando} requerido={exigeEnlace} />}
+            {soloEnlace && errorPicker && <p className={styles.errorInline} role="alert">{errorPicker}</p>}
             <div>
               <Campo
                 etiqueta="Nota (opcional)"
@@ -1128,7 +1139,7 @@ function TarjetaTarea({
       <div className={`${styles.porCorregirCuerpo} ${esPorCorregir && tieneAdjuntosRechazo ? styles.porCorregirCuerpoConAdjuntos : ""}`}>
         <div className={styles.porCorregirPrincipal}>
           <p className={styles.tareaDescripcion}>{t.descripcion || t.titulo}</p>
-          <GuionTrabajo guion={t.guion} />
+          {reglasTrabajo(t.tipo).permite_guion && <GuionTrabajo guion={t.guion} />}
           {t.estado === "aceptada" && t.precio_congelado != null && (
             <div className={styles.tareaMeta}>
               <span className={styles.precioCongelado}>

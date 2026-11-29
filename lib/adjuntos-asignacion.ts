@@ -1,6 +1,6 @@
 import { fetchApi } from "./api";
 
-export type TipoAdjunto = "imagen" | "video" | "audio";
+export type TipoAdjunto = "imagen" | "video" | "audio" | "archivo";
 export type EstadoResumen = "sin_resumen" | "pendiente" | "procesando" | "listo" | "fallido";
 export type BorradorResumenAplicar = {
   resumen: string[];
@@ -27,10 +27,10 @@ export type AdjuntoLocal = {
   avance?: number;
   error?: string;
 };
-export const aceptarAdjuntos = ".jpg,.jpeg,.png,.webp,.heic,.mp4,.mov,.webm,.ogg,.opus,.m4a,.mp3,.wav";
-export const limiteAdjunto = { imagen: 10, video: 50, audio: 25 };
+export const aceptarAdjuntos = ".jpg,.jpeg,.png,.webp,.heic,.mp4,.mov,.webm,.ogg,.opus,.m4a,.mp3,.wav,.pdf";
+export const limiteAdjunto = { imagen: 10, video: 50, audio: 25, archivo: 20 };
 export const bytesPorMBAdjunto = 1024 * 1024;
-const etiquetasTipo = { imagen: "La imagen", audio: "El audio", video: "El video" };
+const etiquetasTipo = { imagen: "La imagen", audio: "El audio", video: "El video", archivo: "El archivo" };
 const formatoPeso = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
 
 export function validarPesoAdjunto(tamano: number, tipo: TipoAdjunto) {
@@ -51,6 +51,7 @@ const json = (method: string, cuerpo: unknown) => ({ method, body: JSON.stringif
 export function tipoDeArchivo(f: File): TipoAdjunto | null {
   const ext = f.name.split(".").pop()?.toLowerCase();
   if (!ext) return null;
+  if (ext === "pdf") return "archivo";
   if (["jpg", "jpeg", "png", "webp", "heic"].includes(ext)) return "imagen";
   if (["ogg", "opus", "m4a", "mp3", "wav"].includes(ext)) return "audio";
   if (ext === "webm" && f.type.startsWith("audio/")) return "audio";

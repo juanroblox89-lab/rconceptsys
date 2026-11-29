@@ -2274,3 +2274,6 @@ html:is([data-rc-tema="glass"], [data-rc-contraste="true"]) .rc-check__caja { bo
     grid-template-columns: 1fr;
   }
 }
+
+.rc-avatar--20 { width: 20px; height: 20px; flex: 0 0 20px; font-size: 8px; }
+.rc-avatar--28 { width: 28px; height: 28px; flex: 0 0 28px; font-size: 10px; }

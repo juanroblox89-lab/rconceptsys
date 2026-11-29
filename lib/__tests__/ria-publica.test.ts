@@ -9,6 +9,9 @@ import {
   opcionesComandosEquipo,
   recuperarSolicitudRIAPublica,
   transmitirRIAPublica,
+  transmitirRIA,
+  type AccionRIA,
+  type MensajeRIA,
 } from '../ria';
 import type { ChatMensaje, SolicitudRIAPublica } from '../types';
 
@@ -99,6 +102,22 @@ test('consulta y fin autorizados; SSE fragmentado, UTF-8 y sin delta público; r
   assert.deepEqual(mensajes, [consulta, consulta]);
   assert.deepEqual(respuesta, { ...fin, autor: null });
   assert.deepEqual(cuerpos, [JSON.stringify(solicitud), JSON.stringify(solicitud)]);
+});
+
+test('el SSE privado separa progreso y confirmación del texto y conserva el resultado final', async (t) => {
+  const accion: AccionRIA = { id: solicitud.solicitud_id, resumen: 'Crear tarea', estado: 'pendiente', vence_en: '2026-11-29T18:00:00Z' };
+  const msg: MensajeRIA = { id: 2, rol: 'assistant', cuerpo: 'Preparé el cambio.', creado_en: accion.vence_en };
+  const frame = (evento: string, dato: unknown) => trama(evento, dato).replaceAll('\r\n', '\n');
+  t.mock.method(globalThis, 'fetch', async () => sse(frame('herramienta', { texto: 'Consultando tareas…' }) +
+    frame('herramienta', { texto: '' }) + frame('accion_pendiente', accion) + frame('delta', { texto: msg.cuerpo }) + frame('fin', msg)));
+  const textos: string[] = [], progreso: string[] = [];
+  const pendientes: AccionRIA[] = [];
+  const finPrivado = await transmitirRIA<MensajeRIA>({ pregunta: 'Crea una tarea' }, s => textos.push(s), signal,
+    { herramienta: s => progreso.push(s), pendiente: x => pendientes.push(x) });
+  assert.deepEqual(progreso, ['Consultando tareas…', '']);
+  assert.deepEqual(pendientes, [accion]);
+  assert.deepEqual(textos, [msg.cuerpo]);
+  assert.deepEqual(finPrivado, msg);
 });
 
 test('ningún HTTP 400, 403, 409, 429 o 503 publica una consulta', async (t) => {

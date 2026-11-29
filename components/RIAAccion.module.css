@@ -1,0 +1,29 @@
+.tarjeta {
+  align-self: flex-start;
+  display: grid;
+  gap: 7px;
+  inline-size: min(100%, 490px);
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--rc-border-subtle);
+  border-radius: var(--rc-radio-md);
+  background: var(--rc-superficie);
+  color: var(--rc-texto);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.encabezado, .progreso, .botones, .enlace { display: flex; align-items: center; gap: 8px; }
+.encabezado svg, .progreso svg, .enlace svg { flex: none; }
+.encabezado h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.resumen, .secundario, .error, .progreso { margin: 0; overflow-wrap: anywhere; }
+.resumen { white-space: pre-wrap; max-block-size: 30dvh; overflow: auto; }
+.resumen:focus-visible, .enlace:focus-visible { outline: 2px solid var(--rc-azul-texto); outline-offset: 2px; }
+.secundario, .progreso { font-size: 13px; color: var(--rc-texto-secundario); }
+.error { color: var(--rc-rojo-texto); }
+.botones { flex-wrap: wrap; justify-content: flex-end; }
+.tarjeta button, .enlace { min-block-size: 40px; }
+.tarjeta > button, .enlace { justify-self: start; }
+.enlace { color: var(--rc-azul-texto); text-underline-offset: .2em; }
+.progreso { align-self: flex-start; min-block-size: 28px; padding: 3px 6px; }
+:global(html[data-rc-tema="glass"]) :is(.tarjeta, .progreso) { border-color: var(--rc-glass-borde); background: var(--rc-superficie); }
+:global(html[data-rc-tema="glass"]) .progreso { border: 1px solid var(--rc-glass-borde); border-radius: var(--rc-glass-radio); }

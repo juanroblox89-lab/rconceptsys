@@ -1,12 +1,34 @@
 import type { ChatMensaje, RespuestaRIAPublica, SolicitudRIAPublica } from './types';
 
 export interface MensajeRIA { id:number; pregunta_id?:number; rol:'user'|'assistant'; cuerpo:string; creado_en:string; editado_en?:string|null; borrado_en?:string|null }
+export interface AccionRIA {
+  id: string;
+  resumen: string;
+  estado: 'pendiente' | 'ejecutando' | 'hecha' | 'cancelada' | 'fallida' | 'vencida';
+  vence_en: string;
+  resultado?: { mensaje: string; enlace?: string };
+}
+
+export async function listarAccionesRIA(signal: AbortSignal): Promise<AccionRIA[]> {
+  const r = await fetch('/api/ria/acciones', { cache: 'no-store', signal });
+  if (!r.ok) throw new Error('No pudimos cargar las confirmaciones de RIA.');
+  return r.json();
+}
+
+export async function decidirAccionRIA(id: string, confirmar: boolean): Promise<AccionRIA> {
+  const r = await fetch(`/api/ria/acciones/${encodeURIComponent(id)}/${confirmar ? 'confirmar' : 'cancelar'}`, { method: 'POST' });
+  const dato = await r.json().catch(() => null);
+  if (!r.ok || !dato?.id) throw new Error(dato?.error?.mensaje ?? 'No pudimos comprobar el cambio. Intenta de nuevo.');
+  return dato as AccionRIA;
+}
+
 export const preguntasAyudaRIA = (admin: boolean) => [
   '¿Cómo entrego un trabajo?',
   admin ? '¿Cómo veo los cortes del equipo?' : '¿Dónde veo mi corte?',
   '¿Cómo cambio el tema?',
   '¿Cómo adjunto archivos?',
-  '¿Cómo configuro mis avisos?',
+  '¿Qué tareas vencen hoy?',
+  ...(admin ? ['¿Qué le falta entregar a Carlos?', 'Crea una tarea para Andrés: reel de Villa Grande el lunes a las 10', 'Anota en Villa Grande que prefieren videos de 30 s'] : ['¿Cómo configuro mis avisos?']),
 ];
 
 export const LIMITE_COMANDO_RIA_PUBLICO = 2000;
@@ -103,6 +125,7 @@ export async function transmitirRIAPublica(
   usuario: string,
   alPublicarConsulta: (consulta: ChatMensaje) => void,
   signal: AbortSignal,
+  alConsultar?: (texto: string) => void,
 ): Promise<RespuestaRIAPublica> {
   const respuesta = await fetch('/api/chat/ria', {
     method: 'POST',
@@ -132,13 +155,18 @@ export async function transmitirRIAPublica(
         buffer = buffer.slice(corte.index + corte[0].length);
         const evento = lineas.find((linea) => linea.startsWith('event:'))?.slice(6).trim();
         // inicio, comentarios y cualquier delta público se ignoran incluso si no traen JSON.
-        if (evento !== 'consulta' && evento !== 'fin' && evento !== 'error') continue;
+        if (evento !== 'consulta' && evento !== 'fin' && evento !== 'error' && evento !== 'herramienta') continue;
         const texto = lineas.filter((linea) => linea.startsWith('data:')).map((linea) => linea.slice(5).replace(/^ /, '')).join('\n');
         let dato: unknown;
         try {
           dato = JSON.parse(texto);
         } catch {
           throw new Error(errorConexion);
+        }
+        if (evento === 'herramienta') {
+          const estado = (dato as { texto?: unknown } | null)?.texto;
+          if (typeof estado === 'string') alConsultar?.(estado);
+          continue;
         }
         if (evento === 'error') {
           const mensaje = (dato as { mensaje?: unknown } | null)?.mensaje;
@@ -163,7 +191,7 @@ export async function transmitirRIAPublica(
   }
 }
 
-export async function transmitirRIA<T>(datos:{pregunta:string}, delta:(texto:string)=>void, signal:AbortSignal):Promise<T> {
+export async function transmitirRIA<T>(datos:{pregunta:string}, delta:(texto:string)=>void, signal:AbortSignal, eventos?: { herramienta: (texto:string) => void; pendiente: (accion:AccionRIA) => void }):Promise<T> {
   const r=await fetch('/api/ria',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify(datos),signal});
   if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j?.error?.mensaje ?? 'RIA no está disponible ahora.');}
   if(!r.body) throw new Error('No se pudo abrir la conversación en vivo.');
@@ -175,7 +203,9 @@ export async function transmitirRIA<T>(datos:{pregunta:string}, delta:(texto:str
         const frame=buffer.slice(0,i);buffer=buffer.slice(i+2);
         const evento=frame.match(/^event: (.+)$/m)?.[1];const texto=frame.match(/^data: (.+)$/m)?.[1];if(!texto)continue;
         const dato=JSON.parse(texto);
-        if(evento==='delta')delta(dato.texto);
+        if(evento==='delta' && typeof dato?.texto === 'string') delta(dato.texto);
+        if(evento==='herramienta' && typeof dato?.texto === 'string') eventos?.herramienta(dato.texto);
+        if(evento==='accion_pendiente' && typeof dato?.id === 'string' && typeof dato?.resumen === 'string' && dato?.estado === 'pendiente') eventos?.pendiente(dato);
         if(evento==='error')throw new Error(dato.mensaje);
         if(evento==='fin')return dato as T;
       }

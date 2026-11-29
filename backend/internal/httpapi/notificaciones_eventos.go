@@ -145,7 +145,7 @@ func (a *API) avisarCambioAsignacion(ctx context.Context, tarea *store.Tarea, an
 	evento := fmt.Sprintf("reasignacion:%d:%d", tarea.ID, time.Now().UnixNano())
 	if anteriorID != "" && anteriorID != actorID {
 		// La tarea ya no es visible para el anterior asignado; el enlace lleva a su lista.
-		a.encolarSinEnviar(ctx, anteriorID, AvisoPush{Titulo: "Este trabajo pasó a otra persona", Cuerpo: datosAvisoTarea(tarea), URL: "/tareas", Etiqueta: "tarea-cancelada"}, evento)
+		a.encolarSinEnviar(ctx, anteriorID, AvisoPush{Titulo: "Este trabajo pasó a otra persona", Cuerpo: datosAvisoTarea(tarea), URL: fmt.Sprintf("/tareas?tarea=%d", tarea.ID), Etiqueta: "tarea-cancelada"}, evento)
 	}
 	if tarea.AsignadoA != actorID {
 		a.avisarTareaNueva(ctx, tarea, evento)

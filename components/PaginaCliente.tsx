@@ -133,6 +133,23 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
   </section>;
 }
 
+async function prepararLogo(foto: File) {
+  if (!/^image\/(png|jpeg|webp)$/.test(foto.type) || foto.size > 8 * 1024 * 1024) throw new Error("Elige un JPEG, PNG o WebP de hasta 8 MB.");
+  const imagen = await createImageBitmap(foto);
+  try {
+    const lado = Math.min(imagen.width, imagen.height);
+    if (lado < 1 || imagen.width * imagen.height > 25_000_000) throw new Error("La imagen es demasiado grande.");
+    const lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = Math.min(lado, 256);
+    const ctx = lienzo.getContext("2d");
+    if (!ctx) throw new Error("No se pudo preparar el logo.");
+    ctx.drawImage(imagen, (imagen.width-lado)/2, (imagen.height-lado)/2, lado, lado, 0, 0, lienzo.width, lienzo.height);
+    const blob = await new Promise<Blob | null>(resolve => lienzo.toBlob(resolve,"image/webp",0.85));
+    if (!blob) throw new Error("No se pudo comprimir el logo.");
+    return new File([blob], blob.type === "image/webp" ? "logo.webp" : "logo.png", {type:blob.type});
+  } finally { imagen.close(); }
+}
+
 function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; onCerrar(): void; onGuardar(c: Cliente): void }) {
   const [base, setBase] = useState(cliente);
   const [nombre, setNombre] = useState(cliente?.nombre ?? "");
@@ -160,7 +177,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
   async function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (ocupado) return;
-    if (foto && foto.size > 1024 * 1024) { setError("Elige una imagen que no supere 1 MB."); return; }
+
     setOcupado(true); setError("");
     try {
       let actual = base ?? await api.adminPostCliente(nombre.trim());
@@ -170,7 +187,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
       actual = await api.adminPatchCliente(actual.id, { nombre: nombre.trim(), notas: notas.trim(), descripcion: descripcion.trim(), redes: enlacesDeTexto(redes), activo,
         ...(cambiaron ? { drive_referencias: ids } : {}) });
       setBase(actual);
-      if (foto) { actual = await api.adminSubirFotoCliente(actual.id, foto); setBase(actual); setFoto(null); }
+      if (foto) { actual = await api.adminSubirFotoCliente(actual.id, await prepararLogo(foto)); setBase(actual); setFoto(null); }
       limpiarRegistro();
       onGuardar(actual);
     } catch (e) { setError(e instanceof Error ? e.message : "No pudimos guardar la ficha."); }
@@ -183,7 +200,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
       {vistaPrevia ? <img className={styles.fotoPrevia} src={vistaPrevia} alt="Foto elegida" /> : base ? <FotoCliente cliente={base} grande /> : <span className={styles.fotoVacia} aria-hidden="true"><Camera size={22} strokeWidth={1.6} /></span>}
       <div className={styles.fotoTexto}>
         <span className={styles.fotoTitulo}>Foto de perfil</span>
-        <span className={styles.ayuda}>{foto ? foto.name : "JPEG, PNG o WebP de hasta 1 MB."}</span>
+        <span className={styles.ayuda}>{foto ? foto.name : "JPEG, PNG o WebP de hasta 8 MB. Se recorta al centro y se comprime."}</span>
         <Boton type="button" variante="secundario" tamano="sm" onClick={() => inputFoto.current?.click()} disabled={ocupado}>{foto || base?.foto_url ? "Cambiar foto" : "Elegir foto"}</Boton>
       </div>
       <input ref={inputFoto} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => {

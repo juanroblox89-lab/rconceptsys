@@ -207,21 +207,13 @@ func (a *API) handleDriveCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin?drive=error_guardar", http.StatusFound)
 		return
 	}
-	organizado := a.asegurarArbolDrive(r.Context(), token.AccessToken, conexion) == nil
 	if err := a.Store.GuardarConexionDrive(r.Context(), conexion); err != nil {
 		http.Redirect(w, r, "/admin?drive=error_guardar", http.StatusFound)
 		return
 	}
 	a.F5.InvalidarCacheDrive()
-	if organizado {
-		_, pendientes, err := a.organizarClientesDrive(r.Context(), token.AccessToken, conexion.CarpetaClientesID)
-		organizado = err == nil && len(pendientes) == 0
-	}
-	resultado := "conectado"
-	if !organizado {
-		resultado = "organizacion_pendiente"
-	}
-	http.Redirect(w, r, "/admin?drive="+resultado, http.StatusFound)
+
+	http.Redirect(w, r, "/admin?drive=conectado", http.StatusFound)
 }
 
 // POST /api/admin/drive/desconectar
@@ -308,7 +300,7 @@ func (a *API) handleAdminGetDriveArchivos(w http.ResponseWriter, r *http.Request
 	ResponderJSON(w, http.StatusOK, res)
 }
 
-// POST /api/admin/tareas/{id}/drive-carpeta  {crear: true} o {carpeta_id, enlace}
+// POST /api/admin/tareas/{id}/drive-carpeta  {carpeta_id, enlace}
 func (a *API) handleAdminPostTareaDriveCarpeta(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -339,29 +331,21 @@ func (a *API) handleAdminPostTareaDriveCarpeta(w http.ResponseWriter, r *http.Re
 	enlace := strings.TrimSpace(req.Enlace)
 
 	if req.Crear {
-		archivo, err := a.crearCarpetaDeTrabajo(r.Context(), tarea)
-		if err != nil {
-			responderFalloDrive(w, err)
-			return
-		}
-		carpetaID, enlace = archivo.ID, archivo.Enlace
-	} else {
-		if carpetaID == "" && enlace != "" {
-			carpetaID = idDeEnlaceDrive(enlace)
-		}
-		if carpetaID == "" {
-			carpetaID = textoDrive(tarea.DriveCarpetaID)
-		}
-		if !driveIDValido(carpetaID) {
-			ResponderError(w, http.StatusBadRequest, "carpeta_requerida", "Indica la carpeta de Drive o pide crearla.")
-			return
-		}
-		if err := a.verificarCarpetaCliente(r.Context(), tarea.ClienteID, carpetaID); err != nil {
-			ResponderError(w, http.StatusBadRequest, "carpeta_invalida", err.Error())
-			return
-		}
-		enlace = urlCarpetaDrive(carpetaID)
+		ResponderError(w, 400, "carpeta_invalida", "Elige una carpeta existente de Drive.")
+		return
 	}
+	if carpetaID == "" && enlace != "" {
+		carpetaID = idElementoEntrega(enlace)
+	}
+	if !driveIDValido(carpetaID) {
+		ResponderError(w, 400, "carpeta_requerida", "Selecciona una carpeta existente de Drive.")
+		return
+	}
+	if err := a.verificarCarpetaCliente(r.Context(), tarea.ClienteID, carpetaID); err != nil {
+		ResponderError(w, 400, "carpeta_invalida", err.Error())
+		return
+	}
+	enlace = urlCarpetaDrive(carpetaID)
 
 	actualizada, err := a.Store.ActualizarCarpetaDriveTarea(r.Context(), id, carpetaID, enlace)
 	if err != nil {
@@ -481,51 +465,6 @@ func (a *API) pedirDrive(ctx context.Context, token, urlCompleta string, out any
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-func (a *API) crearCarpetaDrive(ctx context.Context, token, nombre, padreID string, propiedades map[string]string) (*DriveArchivo, error) {
-	cuerpo := map[string]any{
-		"name":     nombre,
-		"mimeType": driveCarpetaMime,
-	}
-	if len(propiedades) != 0 {
-		cuerpo["appProperties"] = propiedades
-	}
-	if padreID != "" {
-		cuerpo["parents"] = []string{padreID}
-	}
-	b, err := json.Marshal(cuerpo)
-	if err != nil {
-		return nil, err
-	}
-	q := url.Values{}
-	q.Set("fields", "id,name,mimeType,webViewLink")
-	q.Set("supportsAllDrives", "true")
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, driveAPIBase+"/files?"+q.Encode(), bytes.NewReader(b))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-	res, err := a.F5.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode >= 300 {
-		b, _ := io.ReadAll(res.Body)
-		return nil, fmt.Errorf("drive crear carpeta HTTP %d: %s", res.StatusCode, recortar(string(b), 200))
-	}
-	var out struct {
-		ID          string `json:"id"`
-		Name        string `json:"name"`
-		MimeType    string `json:"mimeType"`
-		WebViewLink string `json:"webViewLink"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	return &DriveArchivo{ID: out.ID, Nombre: out.Name, Mime: out.MimeType, Enlace: urlCarpetaDrive(out.ID), EsCarpeta: true}, nil
-}
-
 // copiarArchivoDrive copia un archivo del Drive del equipo a una carpeta destino.
 func (a *API) copiarArchivoDrive(ctx context.Context, token, archivoID, carpetaID, nombre string) (*DriveArchivo, error) {
 	cuerpo := map[string]any{"parents": []string{carpetaID}}
@@ -564,7 +503,7 @@ func (a *API) copiarArchivoDrive(ctx context.Context, token, archivoID, carpetaI
 	return &DriveArchivo{ID: out.ID, Nombre: out.Name, Mime: out.MimeType, Enlace: out.WebViewLink}, nil
 }
 
-// SincronizarEntregaConDrive copia a la subcarpeta de la tarea el archivo
+// SincronizarEntregaConDrive copia a la carpeta elegida para la tarea el archivo
 // entregado. Es best effort: nunca bloquea la entrega de la persona.
 func (a *API) SincronizarEntregaConDrive(ctx context.Context, tarea *store.Tarea) {
 	if tarea == nil || tarea.DriveCarpetaID == nil {
@@ -597,12 +536,8 @@ func (a *API) SincronizarEntregaConDrive(ctx context.Context, tarea *store.Tarea
 	if err != nil {
 		return
 	}
-	entregas, err := a.asegurarSubcarpeta(ctx, token, "Entregas", *tarea.DriveCarpetaID)
-	if err != nil {
-		return
-	}
 	for _, fid := range archivos {
-		_, _ = a.copiarArchivoDrive(ctx, token, fid, entregas.ID, "")
+		_, _ = a.copiarArchivoDrive(ctx, token, fid, *tarea.DriveCarpetaID, "")
 	}
 }
 

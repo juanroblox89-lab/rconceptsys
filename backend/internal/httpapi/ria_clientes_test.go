@@ -45,18 +45,18 @@ func TestRIAFichaCreativaYAlcance(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, v := range []string{"Tostaduría artesanal", "Voz cálida", "cafe_qa", "Video-17-fin", "Gancho de muestra", "Preparar planos", "Grabación"} {
-		if !strings.Contains(ms[1].Texto, v) {
+		if !strings.Contains(ms[2].Texto, v) {
 			t.Fatalf("No aparece %q: %s", v, ms[1].Texto)
 		}
 	}
-	if strings.Count(ms[1].Texto, "Video-") != 15 || strings.Contains(ms[1].Texto, "Video-00-fin") || !strings.Contains(ms[0].Texto, "primeros 3 segundos") {
+	if strings.Count(ms[2].Texto, "Video-") != 15 || strings.Contains(ms[2].Texto, "Video-00-fin") || !strings.Contains(ms[0].Texto, "Toma N") {
 		t.Fatalf("Contexto no acotado: %v", ms)
 	}
 	ms, err = api.contextoRIA(ctx, cam, mensaje)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(ms[1].Texto, "Video-17-fin") || strings.Contains(ms[1].Texto, "Video-16-fin") {
+	if !strings.Contains(ms[2].Texto, "Video-17-fin") || strings.Contains(ms[2].Texto, "Video-16-fin") {
 		t.Fatal("RIA mostró trabajos ajenos")
 	}
 	ms, err = api.contextoRIA(ctx, cam, "Hazme un guion")

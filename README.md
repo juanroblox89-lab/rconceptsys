@@ -43,6 +43,8 @@ Para garantizar estabilidad y ligereza en esta fase previa al APK:
 - Utiliza el parámetro `/api/chat?despues={id}` para traer únicamente mensajes nuevos posteriores al último ID recibido, evitando duplicados, saltos de scroll y sobrecarga de red.
 - Conserva el indicador flotante *"N mensajes nuevos"* si el usuario no se encuentra al final de la conversación.
 
+RIA privada consulta y prepara cambios con herramientas según el rol. Toda escritura requiere confirmación. En el equipo, `/ria` usa solo lecturas públicas autorizadas. Consulta la [guía de herramientas](docs/ria/herramientas.md).
+
 ## 6. Cómo correr en local
 
 ### Backend (Go)

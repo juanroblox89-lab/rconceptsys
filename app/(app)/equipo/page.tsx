@@ -63,7 +63,7 @@ export default function EquipoPage() {
             <Link key={m.id} href={`/equipo/${m.id}`} className={styles.card}>
               <Avatar
                 tamano={40}
-                src={m.foto_path || undefined}
+                src={m.foto_path || undefined} identidad={`persona:${m.id}`}
                 iniciales={m.nombre.charAt(0).toUpperCase()}
                 alt={m.nombre}
               />

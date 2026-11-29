@@ -16,6 +16,7 @@ type MensajeRIA struct {
 	BorradoEn  *time.Time `json:"borrado_en,omitempty"`
 }
 type StoreRIA interface {
+	StoreAccionesRIA
 	HistorialRIA(ctx context.Context, perfil string, limite int) ([]MensajeRIA, error)
 	GuardarConversacionRIA(ctx context.Context, perfil, pregunta, respuesta string) (MensajeRIA, error)
 	UsarCupoRIA(ctx context.Context, perfil, dia string, tope int) (bool, error)
@@ -31,6 +32,7 @@ type memoriaRIA struct {
 	historial map[string][]MensajeRIA
 	usos      map[[2]string]int
 	grupo     map[[2]string]*turnoRIAGrupo
+	acciones  map[string]AccionRIA
 	ultimo    int64
 }
 

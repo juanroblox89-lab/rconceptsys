@@ -622,6 +622,9 @@ func TestEntregaDriveMultiplePermisosYHistorial(t *testing.T) {
 			copiasArchivo.Add(1)
 			return send(200, map[string]any{"id": "copia_1", "name": "Clip.mp4", "mimeType": "video/mp4", "webViewLink": "https://drive.google.com/file/d/copia_1/view"})
 		}
+		if id, ok := strings.CutPrefix(r.URL.Path, "/drive/v3/files/lote_"); ok {
+			return send(200, map[string]any{"id": "lote_" + id, "name": "Edición común.mp4", "mimeType": "video/mp4", "parents": []string{"carpeta_tarea_m"}})
+		}
 		switch r.URL.Path {
 		case "/drive/v3/files":
 			return send(200, map[string]any{"files": []map[string]any{{"id": "entregas_sub", "name": "Entregas"}}})
@@ -664,18 +667,18 @@ func TestEntregaDriveMultiplePermisosYHistorial(t *testing.T) {
 		t.Fatalf("duplicado esperaba 400, obtuvo %d: %s", r.Code, r.Body.String())
 	}
 
-	// 2. Más de 4 elementos rechazado (400)
-	var cinco []map[string]any
-	for i := range 5 {
-		cinco = append(cinco, map[string]any{
+	// 2. Más de 10 elementos rechazado (400)
+	var demasiados []map[string]any
+	for i := range 11 {
+		demasiados = append(demasiados, map[string]any{
 			"id": fmt.Sprintf("item_%d", i), "nombre": fmt.Sprintf("Archivo %d", i),
 			"url": fmt.Sprintf("https://drive.google.com/open?id=item_%d", i), "tipo": "archivo",
 		})
 	}
 	if r := doRequest(routes, "POST", ruta, "ed-1", map[string]any{
-		"metodo_entrega": "drive", "entrega_drive": cinco,
+		"metodo_entrega": "drive", "entrega_drive": demasiados,
 	}); r.Code != http.StatusBadRequest {
-		t.Fatalf("5 elementos esperaba 400, obtuvo %d", r.Code)
+		t.Fatalf("11 elementos esperaba 400, obtuvo %d", r.Code)
 	}
 
 	// 3. Elemento fuera de carpeta de tarea sin token_selector -> 403
@@ -731,6 +734,23 @@ func TestEntregaDriveMultiplePermisosYHistorial(t *testing.T) {
 	if len(tDet.Historial) < 2 || len(tDet.Historial[0].EntregaDrive) != 3 || len(tDet.Historial[1].EntregaDrive) != 3 {
 		t.Fatalf("historial debe conservar entrega_drive: %+v", tDet.Historial)
 	}
+	for _, n := range []int{2, 5, 10} {
+		trabajo, err := s.CrearTarea(ctx, &store.Tarea{TipoID: 2, Titulo: "Lote Drive", AsignadoA: "ed-1", CreadoPor: "admin-1", DriveCarpetaID: &carpetaID, DriveCarpetaURL: &carpetaURL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var elementos []store.ReferenciaDriveTrabajo
+		for i := range n {
+			id := fmt.Sprintf("lote_%d", i)
+			elementos = append(elementos, store.ReferenciaDriveTrabajo{ID: id, Nombre: "Edición común.mp4", URL: "https://drive.google.com/file/d/" + id + "/view", Tipo: "archivo"})
+		}
+		r := doRequest(routes, "POST", fmt.Sprintf("/api/tareas/%d/hecha", trabajo.ID), "ed-1", map[string]any{"metodo_entrega": "drive", "entrega_drive": elementos})
+		var resultado store.Tarea
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &resultado) != nil || len(resultado.EntregaDrive) != n {
+			t.Fatalf("lote Drive %d: %d %s", n, r.Code, r.Body)
+		}
+	}
+
 }
 
 func TestWhatsAppPorTrabajoYReasignacion(t *testing.T) {

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +23,7 @@ type API struct {
 	Auth              AuthVerifier
 	ChatLimiter       *RateLimiter
 	responderRIAGrupo func(context.Context, []riaMensajeModelo, func(string) error) error
+	inferirRIA        func(context.Context, []riaMensajeModelo, []riaDefHerramienta) (riaDecision, error)
 	AuthLimiter       *RateLimiter
 	ModoDemoActivo    bool
 	F5                *EstadoF5
@@ -120,6 +120,7 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("PATCH /api/admin/clientes/{id}", a.MiddlewareAuth(a.handleAdminPatchCliente, true, true))
 	mux.HandleFunc("GET /api/admin/estadisticas", a.MiddlewareAuth(a.handleAdminGetEstadisticas, true, true))
 
+	mux.HandleFunc("POST /api/admin/tareas/archivadas/borrar", a.MiddlewareAuth(a.handleBorrarTrabajosArchivados, true, true))
 	mux.HandleFunc("GET /api/admin/tareas", a.MiddlewareAuth(a.handleAdminGetTareas, true, true))
 	mux.HandleFunc("POST /api/admin/tareas", a.MiddlewareAuth(a.handleAdminPostTarea, true, true))
 	mux.HandleFunc("POST /api/admin/tareas/{id}/aceptar", a.MiddlewareAuth(a.handleAdminPostTareaAceptar, true, true))
@@ -140,6 +141,9 @@ func (a *API) Routes() http.Handler {
 
 	// F5: adjuntos del chat (imágenes, video, archivos y audios)
 	mux.HandleFunc("POST /api/chat/adjuntos", a.MiddlewareAuth(a.handlePostChatAdjunto, true, false))
+	mux.HandleFunc("POST /api/chat/subidas", a.MiddlewareAuth(a.handleReservarSubidaChat, true, false))
+	mux.HandleFunc("PUT /api/chat/subidas/{subida}/partes/{parte}", a.MiddlewareAuth(a.handleParteSubidaChat, true, false))
+	mux.HandleFunc("POST /api/chat/subidas/{subida}/finalizar", a.MiddlewareAuth(a.handleFinalizarSubidaChat, true, false))
 	mux.HandleFunc("GET /api/chat/adjuntos/{id}/archivo", a.MiddlewareAuth(a.handleGetChatAdjuntoArchivo, true, false))
 	mux.HandleFunc("PATCH /api/chat/adjuntos/{id}/conservar", a.MiddlewareAuth(a.handleConservarChat, true, false))
 
@@ -153,7 +157,6 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/drive/conectar", a.MiddlewareAuth(a.handleAdminPostDriveConectar, true, true))
 	mux.HandleFunc("GET /api/drive/callback", a.handleDriveCallback)
 	mux.HandleFunc("POST /api/admin/drive/desconectar", a.MiddlewareAuth(a.handleAdminPostDriveDesconectar, true, true))
-	mux.HandleFunc("POST /api/admin/drive/organizar", a.MiddlewareAuth(a.handleAdminOrganizarDrive, true, true))
 	mux.HandleFunc("POST /api/admin/drive/migrar-carpetas", a.MiddlewareAuth(a.handleAdminMigrarCarpetasDrive, true, true))
 	mux.HandleFunc("GET /api/admin/drive/archivos", a.MiddlewareAuth(a.handleAdminGetDriveArchivos, true, true))
 	mux.HandleFunc("POST /api/admin/tareas/{id}/drive-carpeta", a.MiddlewareAuth(a.handleAdminPostTareaDriveCarpeta, true, true))
@@ -187,6 +190,9 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("GET /api/yo/apariencia/fondo/{archivo}", a.MiddlewareAuth(a.handleMedioApariencia, true, false))
 	mux.HandleFunc("GET /api/ria", a.MiddlewareAuth(a.handleHistorialRIA, true, false))
 	mux.HandleFunc("POST /api/ria", a.MiddlewareAuth(a.handleRIA, true, false))
+	mux.HandleFunc("GET /api/ria/acciones", a.MiddlewareAuth(a.handleListarAccionesRIA, true, false))
+	mux.HandleFunc("POST /api/ria/acciones/{id}/confirmar", a.MiddlewareAuth(a.handleConfirmarAccionRIA, true, false))
+	mux.HandleFunc("POST /api/ria/acciones/{id}/cancelar", a.MiddlewareAuth(a.handleCancelarAccionRIA, true, false))
 	mux.HandleFunc("PATCH /api/ria/{id}", a.MiddlewareAuth(a.handlePatchRIA, true, false))
 	mux.HandleFunc("DELETE /api/ria/{id}", a.MiddlewareAuth(a.handleDeleteRIA, true, false))
 	mux.HandleFunc("POST /api/ria/{id}/restaurar", a.MiddlewareAuth(a.handleRestaurarRIA, true, false))
@@ -655,6 +661,7 @@ func (a *API) handlePostChat(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1024*32) // 32KB
 	var req struct {
+		TareaID   int64   `json:"tarea_id"`
 		Cuerpo    string  `json:"cuerpo"`
 		Adjuntos  []int64 `json:"adjuntos"`
 		Respuesta *int64  `json:"respuesta_a_id"`
@@ -679,7 +686,11 @@ func (a *API) handlePostChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msg, err := a.Store.EnviarChat(r.Context(), yo.ID, c, req.Respuesta, req.Adjuntos)
+	msg, err := a.Store.EnviarChat(r.Context(), yo.ID, c, req.Respuesta, req.Adjuntos, req.TareaID)
+	if errors.Is(err, store.ErrNotFound) {
+		ResponderError(w, 404, "trabajo_no_disponible", "El trabajo ya no está disponible para este mensaje.")
+		return
+	}
 	if err == store.ErrValidation {
 		ResponderError(w, http.StatusBadRequest, "mensaje_invalido", "La cita o alguno de los adjuntos ya no está disponible.")
 		return
@@ -1011,6 +1022,18 @@ func normalizarEstadoTarea(estado string) string {
 }
 
 // POST /api/tareas/{id}/hecha
+type entradaMarcarHecha struct {
+	Nota          *string                         `json:"nota"`
+	Cantidad      *int                            `json:"cantidad"`
+	EnlaceMedios  *string                         `json:"enlace_medios"`
+	MetodoEntrega *string                         `json:"metodo_entrega"`
+	EntregaNombre *string                         `json:"entrega_nombre"`
+	EntregaTipo   *string                         `json:"entrega_tipo"`
+	EntregaDrive  *[]store.ReferenciaDriveTrabajo `json:"entrega_drive"`
+	Publicaciones *[]string                       `json:"publicaciones"`
+	TokenSelector string                          `json:"token_selector"`
+}
+
 func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	yo := UsuarioDesdeContexto(r.Context())
 	if yo == nil {
@@ -1026,29 +1049,30 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1024*16)
-	var body struct {
-		Nota          *string                         `json:"nota"`
-		Cantidad      *int                            `json:"cantidad"`
-		EnlaceMedios  *string                         `json:"enlace_medios"`
-		MetodoEntrega *string                         `json:"metodo_entrega"`
-		EntregaNombre *string                         `json:"entrega_nombre"`
-		EntregaTipo   *string                         `json:"entrega_tipo"`
-		EntregaDrive  *[]store.ReferenciaDriveTrabajo `json:"entrega_drive"`
-		Publicaciones *[]string                       `json:"publicaciones"`
-		TokenSelector string                          `json:"token_selector"`
-	}
+	var body entradaMarcarHecha
 	// El cuerpo es opcional
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && err != io.EOF {
 		ResponderError(w, http.StatusBadRequest, "cuerpo_invalido", "Formato de datos inválido.")
 		return
 	}
 
+	actualizada, fallo := a.marcarHechaCompartida(r.Context(), yo, id, body, false)
+	if fallo != nil {
+		fallo.responder(w)
+		return
+	}
+	ResponderJSON(w, http.StatusOK, actualizada)
+}
+
+func (a *API) marcarHechaCompartida(ctx context.Context, yo *store.Perfil, id int64, body entradaMarcarHecha, validar bool) (*store.Tarea, *falloFlujo) {
+	if yo == nil || yo.Estado != store.EstadoAprobado {
+		return nil, problemaFlujo(403, "no_autorizado", "No puedes entregar este trabajo.")
+	}
 	metodo := ""
 	if body.MetodoEntrega != nil {
 		metodo = strings.ToLower(strings.TrimSpace(*body.MetodoEntrega))
 		if metodo != "" && metodo != "drive" && metodo != "whatsapp" {
-			ResponderError(w, http.StatusBadRequest, "metodo_invalido", "El método de entrega debe ser Drive o WhatsApp.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "metodo_invalido", "El método de entrega debe ser Drive o WhatsApp.")
 		}
 	}
 
@@ -1056,8 +1080,7 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	if body.EntregaNombre != nil {
 		tr := strings.TrimSpace(*body.EntregaNombre)
 		if utf8.RuneCountInString(tr) > 200 {
-			ResponderError(w, http.StatusBadRequest, "nombre_entrega_largo", "El nombre del archivo o carpeta de entrega no puede superar los 200 caracteres.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "nombre_entrega_largo", "El nombre del archivo o carpeta de entrega no puede superar los 200 caracteres.")
 		}
 		if tr != "" {
 			entregaNombrePtr = &tr
@@ -1068,8 +1091,7 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	if body.EntregaTipo != nil {
 		tr := strings.ToLower(strings.TrimSpace(*body.EntregaTipo))
 		if tr != "" && tr != "carpeta" && tr != "archivo" {
-			ResponderError(w, http.StatusBadRequest, "tipo_entrega_invalido", "El tipo de elemento de Drive debe ser carpeta o archivo.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "tipo_entrega_invalido", "El tipo de elemento de Drive debe ser carpeta o archivo.")
 		}
 		if tr != "" {
 			entregaTipoPtr = &tr
@@ -1085,12 +1107,10 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 		var okEnlace bool
 		enlacePtr, okEnlace = validarEnlaceDrive(body.EnlaceMedios)
 		if !okEnlace {
-			ResponderError(w, http.StatusBadRequest, "enlace_invalido", "El enlace debe ser una URL https de Google Drive (drive.google.com, docs.google.com o drive.usercontent.google.com) y tener máximo 500 caracteres.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "enlace_invalido", "El enlace debe ser una URL https de Google Drive (drive.google.com, docs.google.com o drive.usercontent.google.com) y tener máximo 500 caracteres.")
 		}
 		if metodo == "drive" && enlacePtr == nil && body.EntregaDrive == nil {
-			ResponderError(w, http.StatusBadRequest, "enlace_requerido", "Selecciona una carpeta o archivo de Google Drive, o elige entrega por WhatsApp.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "enlace_requerido", "Selecciona una carpeta o archivo de Google Drive, o elige entrega por WhatsApp.")
 		}
 		if enlacePtr != nil && entregaTipoPtr == nil {
 			t := "archivo"
@@ -1101,30 +1121,32 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	tarea, err := a.Store.ObtenerTareaPorID(r.Context(), id)
+	tarea, err := a.Store.ObtenerTareaPorID(ctx, id)
 	if err == store.ErrNotFound {
-		ResponderError(w, http.StatusNotFound, "tarea_no_encontrada", "La tarea no existe.")
-		return
+		return nil, problemaFlujo(http.StatusNotFound, "tarea_no_encontrada", "La tarea no existe.")
 	}
 	if err != nil {
-		ResponderError(w, http.StatusInternalServerError, "error_obtener_tarea", "No se pudo consultar la tarea.")
-		return
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_obtener_tarea", "No se pudo consultar la tarea.")
 	}
 
 	if tarea.AsignadoA != yo.ID {
-		ResponderError(w, http.StatusNotFound, "tarea_no_encontrada", "La tarea no existe.")
-		return
+		return nil, problemaFlujo(http.StatusNotFound, "tarea_no_encontrada", "La tarea no existe.")
 	}
 
 	if tarea.Estado != store.EstadoTareaPendiente && tarea.Estado != store.EstadoTareaRechazada {
-		ResponderError(w, http.StatusBadRequest, "estado_invalido", "Solo puedes marcar como hecha una tarea pendiente o rechazada.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "estado_invalido", "Solo puedes marcar como hecha una tarea pendiente o rechazada.")
 	}
 
+	reglas := tarea.Tipo.Reglas()
+	if reglas.ModoEntrega == store.ModoEnlace && (metodo != "" || enlacePtr != nil || body.EntregaDrive != nil) {
+		return nil, problemaFlujo(400, "solo_enlace", "Para este trabajo solo debes pegar el enlace de la publicación, sin Drive ni WhatsApp.")
+	}
+	if (reglas.RequiereEntregaDrive || reglas.ModoEntrega == store.ModoDriveYEnlace) && (metodo == "whatsapp" || (enlacePtr == nil && body.EntregaDrive == nil)) {
+		return nil, problemaFlujo(400, "drive_requerido", "Elige al menos un archivo o carpeta de Google Drive.")
+	}
 	if tarea.Tipo != nil && tarea.Tipo.Unidad == "minuto" {
 		if body.Cantidad == nil || *body.Cantidad < 1 || *body.Cantidad > 1440 {
-			ResponderError(w, http.StatusBadRequest, "cantidad_invalida", "Los minutos grabados son obligatorios y deben estar entre 1 y 1440.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "cantidad_invalida", "Los minutos grabados son obligatorios y deben estar entre 1 y 1440.")
 		}
 	} else {
 		body.Cantidad = nil
@@ -1134,8 +1156,7 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	if body.Nota != nil {
 		trimmed := strings.TrimSpace(*body.Nota)
 		if utf8.RuneCountInString(trimmed) > 500 {
-			ResponderError(w, http.StatusBadRequest, "nota_demasiado_larga", "La nota no puede tener más de 500 caracteres.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "nota_demasiado_larga", "La nota no puede tener más de 500 caracteres.")
 		}
 		if trimmed != "" {
 			notaPtr = &trimmed
@@ -1145,27 +1166,33 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	var publicaciones []store.Publicacion
 	if body.Publicaciones != nil {
 		publicaciones, err = store.NormalizarPublicaciones(*body.Publicaciones)
-		if err != nil || !store.TipoVideo(tarea.Tipo) {
-			ResponderError(w, 400, "enlaces_invalidos", "Para trabajos de video puedes guardar hasta 10 enlaces http:// o https://.")
-			return
+		if err != nil || !reglas.PermiteEnlacesPublicacion {
+			return nil, problemaFlujo(400, "enlaces_invalidos", "Este tipo debe permitir publicaciones. Revisa que sean enlaces http:// o https:// (máximo 10).")
 		}
+	}
+	if (reglas.ModoEntrega == store.ModoEnlace || reglas.ModoEntrega == store.ModoDriveYEnlace) && len(publicaciones) == 0 {
+		return nil, problemaFlujo(400, "publicacion_requerida", "Pega el enlace del video publicado para entregar este trabajo.")
+	}
+	if reglas.ModoEntrega == store.ModoEnlace && len(publicaciones) != 1 {
+		return nil, problemaFlujo(400, "una_publicacion", "Pega un solo enlace del video publicado.")
 	}
 	var elementos []store.ReferenciaDriveTrabajo
 	if metodo != "whatsapp" && body.EntregaDrive != nil {
-		elementos, err = a.validarEntregaDrive(r.Context(), tarea, *body.EntregaDrive, body.TokenSelector)
+		elementos, err = a.validarEntregaDrive(ctx, tarea, *body.EntregaDrive, body.TokenSelector)
 		if err != nil {
 			if errors.Is(err, errEntregaDrivePermisos) {
-				ResponderError(w, 403, "drive_sin_acceso", err.Error())
-			} else {
-				ResponderError(w, 400, "elementos_drive_invalidos", err.Error())
+				return nil, problemaFlujo(403, "drive_sin_acceso", err.Error())
 			}
-			return
+			return nil, problemaFlujo(400, "elementos_drive_invalidos", err.Error())
 		}
 		metodo = "drive"
 		enlacePtr, entregaNombrePtr, entregaTipoPtr = &elementos[0].URL, &elementos[0].Nombre, &elementos[0].Tipo
 	}
 
-	actualizada, err := a.Store.EntregarTarea(r.Context(), id, yo.ID, store.EntregaInput{
+	if validar {
+		return tarea, nil
+	}
+	actualizada, err := a.Store.EntregarTarea(ctx, id, yo.ID, store.EntregaInput{
 		Metodo:        metodo,
 		Nota:          notaPtr,
 		Cantidad:      body.Cantidad,
@@ -1177,18 +1204,18 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrValidation) {
-			ResponderError(w, http.StatusBadRequest, "estado_invalido", "Solo puedes marcar como hecha una tarea pendiente o rechazada.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "estado_invalido", "Solo puedes marcar como hecha una tarea pendiente o rechazada.")
 		}
-		ResponderError(w, http.StatusInternalServerError, "error_marcar_hecha", "No se pudo marcar la tarea como hecha.")
-		return
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_marcar_hecha", "No se pudo marcar la tarea como hecha.")
 	}
 
 	// F5: si la tarea tiene subcarpeta en el Drive del equipo y se entregó un archivo, se copia ahí.
-	a.avisarEntregaAdmins(r.Context(), actualizada, yo.Nombre)
-	a.SincronizarEntregaConDrive(r.Context(), actualizada)
+	a.avisarEntregaAdmins(ctx, actualizada, yo.Nombre)
+	if reglas.ModoEntrega != store.ModoEnlace {
+		a.SincronizarEntregaConDrive(ctx, actualizada)
+	}
 
-	ResponderJSON(w, http.StatusOK, actualizada)
+	return actualizada, nil
 }
 
 // POST /api/tareas/{id}/revertir
@@ -1318,13 +1345,14 @@ func (a *API) handleAdminGetTrabajos(w http.ResponseWriter, r *http.Request) {
 func (a *API) handleAdminPostTrabajo(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1024*16)
 	var req struct {
-		Clave  string  `json:"clave"`
-		Nombre string  `json:"nombre"`
-		RolID  *int    `json:"rol_id"`
-		Precio *int    `json:"precio"`
-		Unidad *string `json:"unidad"`
-		Activo *bool   `json:"activo"`
-		Orden  *int    `json:"orden"`
+		Especificaciones json.RawMessage `json:"especificaciones"`
+		Clave            string          `json:"clave"`
+		Nombre           string          `json:"nombre"`
+		RolID            *int            `json:"rol_id"`
+		Precio           *int            `json:"precio"`
+		Unidad           *string         `json:"unidad"`
+		Activo           *bool           `json:"activo"`
+		Orden            *int            `json:"orden"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		ResponderError(w, http.StatusBadRequest, "cuerpo_invalido", "Formato de datos inválido.")
@@ -1377,6 +1405,14 @@ func (a *API) handleAdminPostTrabajo(w http.ResponseWriter, r *http.Request) {
 		Orden:  orden,
 	}
 
+	if len(req.Especificaciones) > 0 {
+		reglas, err := leerEspecificaciones(req.Especificaciones, t.Reglas())
+		if err != nil {
+			ResponderError(w, 400, "especificaciones_invalidas", err.Error())
+			return
+		}
+		t.Especificaciones = &reglas
+	}
 	creado, err := a.Store.CrearTipoTrabajo(r.Context(), t)
 	if err == store.ErrConflict {
 		ResponderError(w, http.StatusConflict, "trabajo_duplicado", "Ya existe un trabajo con esa misma clave.")
@@ -1442,6 +1478,20 @@ func (a *API) handleAdminPatchTrabajo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if v, ok := campos["especificaciones"]; ok {
+		t, err := a.Store.ObtenerTipoTrabajoPorID(r.Context(), id)
+		if err != nil {
+			ResponderError(w, 404, "trabajo_no_encontrado", "No encontramos ese tipo de trabajo.")
+			return
+		}
+		b, _ := json.Marshal(v)
+		reglas, err := leerEspecificaciones(b, t.Reglas())
+		if err != nil {
+			ResponderError(w, 400, "especificaciones_invalidas", err.Error())
+			return
+		}
+		campos["especificaciones"] = reglas
+	}
 	actualizado, err := a.Store.ActualizarTipoTrabajo(r.Context(), id, campos)
 	if err == store.ErrNotFound {
 		ResponderError(w, http.StatusNotFound, "trabajo_no_encontrado", "El tipo de trabajo no existe.")
@@ -1495,6 +1545,22 @@ func (a *API) handleAdminGetTareas(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/admin/tareas
+type entradaCrearTarea struct {
+	TipoID           int             `json:"tipo_id"`
+	ClienteID        *int            `json:"cliente_id"`
+	PiezaID          *int            `json:"pieza_id"`
+	AsignadoA        string          `json:"asignado_a"`
+	Titulo           string          `json:"titulo"`
+	Descripcion      *string         `json:"descripcion"`
+	Guion            string          `json:"guion"`
+	FechaLimite      *string         `json:"fecha_limite"`
+	HoraLimite       *string         `json:"hora_limite"`
+	Forzar           bool            `json:"forzar"`
+	DriveCarpetaID   string          `json:"drive_carpeta_id"`
+	DriveCrear       string          `json:"drive_crear"`
+	DriveReferencias json.RawMessage `json:"drive_referencias,omitempty"`
+}
+
 func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 	admin := UsuarioDesdeContexto(r.Context())
 	if admin == nil {
@@ -1503,86 +1569,82 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytesDatosTarea)
-	var req struct {
-		TipoID           int             `json:"tipo_id"`
-		ClienteID        *int            `json:"cliente_id"`
-		PiezaID          *int            `json:"pieza_id"`
-		AsignadoA        string          `json:"asignado_a"`
-		Titulo           string          `json:"titulo"`
-		Descripcion      *string         `json:"descripcion"`
-		Guion            string          `json:"guion"`
-		FechaLimite      *string         `json:"fecha_limite"`
-		HoraLimite       *string         `json:"hora_limite"`
-		Forzar           bool            `json:"forzar"`
-		DriveCarpetaID   string          `json:"drive_carpeta_id"`
-		DriveCrear       string          `json:"drive_crear"`
-		DriveReferencias json.RawMessage `json:"drive_referencias"`
-	}
+	var req entradaCrearTarea
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		ResponderError(w, http.StatusBadRequest, "cuerpo_invalido", "Formato de datos inválido.")
 		return
 	}
 
-	titulo := strings.TrimSpace(req.Titulo)
-	if titulo == "" || len(titulo) > 120 {
-		ResponderError(w, http.StatusBadRequest, "titulo_invalido", "El título es obligatorio y debe tener entre 1 y 120 caracteres.")
+	creada, fallo := a.crearTareaCompartida(r.Context(), admin, req, false)
+	if fallo != nil {
+		fallo.responder(w)
 		return
 	}
+	ResponderJSON(w, http.StatusCreated, creada)
+}
+
+func (a *API) crearTareaCompartida(ctx context.Context, admin *store.Perfil, req entradaCrearTarea, validar bool) (*store.Tarea, *falloFlujo) {
+	if admin == nil || !admin.EsAdmin || admin.Estado != store.EstadoAprobado {
+		return nil, problemaFlujo(403, "no_autorizado", "Solo un administrador puede crear trabajos.")
+	}
+	titulo := strings.TrimSpace(req.Titulo)
+	if titulo == "" || len(titulo) > 120 {
+		return nil, problemaFlujo(http.StatusBadRequest, "titulo_invalido", "El título es obligatorio y debe tener entre 1 y 120 caracteres.")
+	}
 	if store.ContarLetrasDigitos(titulo) < 3 {
-		ResponderError(w, http.StatusBadRequest, "aviso_invalido", "El aviso debe tener al menos 3 letras o números. Escribe un aviso más completo.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "aviso_invalido", "El aviso debe tener al menos 3 letras o números. Escribe un aviso más completo.")
 	}
 
 	if req.Descripcion != nil && len(*req.Descripcion) > 1000 {
-		ResponderError(w, http.StatusBadRequest, "descripcion_larga", "La descripción no puede superar los 1000 caracteres.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "descripcion_larga", "La descripción no puede superar los 1000 caracteres.")
 	}
 
-	guion, ok := validarGuion(w, req.Guion)
-	if !ok {
-		return
+	guion, problemaGuion := normalizarGuion(req.Guion)
+	if problemaGuion != nil {
+		return nil, problemaGuion
 	}
 
 	if req.TipoID <= 0 {
-		ResponderError(w, http.StatusBadRequest, "tipo_requerido", "Debes especificar un tipo de trabajo válido.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "tipo_requerido", "Debes especificar un tipo de trabajo válido.")
 	}
 
-	tipo, err := a.Store.ObtenerTipoTrabajoPorID(r.Context(), req.TipoID)
+	tipo, err := a.Store.ObtenerTipoTrabajoPorID(ctx, req.TipoID)
 	if err == store.ErrNotFound {
-		ResponderError(w, http.StatusNotFound, "tipo_no_encontrado", "El tipo de trabajo especificado no existe.")
-		return
+		return nil, problemaFlujo(http.StatusNotFound, "tipo_no_encontrado", "El tipo de trabajo especificado no existe.")
 	}
 	if err != nil {
-		ResponderError(w, http.StatusInternalServerError, "error_obtener_tipo", "Error al consultar el tipo de trabajo.")
-		return
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_obtener_tipo", "Error al consultar el tipo de trabajo.")
 	}
 
 	if req.FechaLimite == nil {
-		ResponderError(w, 400, "fecha_requerida", "Selecciona una fecha de entrega.")
-		return
+		return nil, problemaFlujo(400, "fecha_requerida", "Selecciona una fecha de entrega.")
 	}
 	if _, e := time.Parse("2006-01-02", *req.FechaLimite); e != nil {
-		ResponderError(w, 400, "fecha_invalida", "Selecciona una fecha de entrega válida.")
-		return
+		return nil, problemaFlujo(400, "fecha_invalida", "Selecciona una fecha de entrega válida.")
 	}
-	hora := store.HoraLimitePredeterminada
+	reglas := tipo.Reglas()
+	if problema := validarGuionTipo(reglas, guion); problema != nil {
+		return nil, problema
+	}
+	hora := reglas.HoraLimiteDefecto
 	if req.HoraLimite != nil {
-		if hora, err = store.NormalizarHoraLimite(*req.HoraLimite); err != nil {
-			ResponderError(w, 400, "hora_invalida", "Selecciona una hora de entrega válida.")
-			return
+		if strings.TrimSpace(*req.HoraLimite) == "" {
+			if reglas.RequiereHoraLimite {
+				return nil, problemaFlujo(400, "hora_requerida", "Elige una hora límite para este tipo de trabajo.")
+			}
+			hora = ""
+		} else if hora, err = store.NormalizarHoraLimite(*req.HoraLimite); err != nil {
+			return nil, problemaFlujo(400, "hora_invalida", "Selecciona una hora de entrega válida.")
 		}
 	}
 	var cliente *store.Cliente
 	if req.ClienteID != nil {
-		cli, err := a.Store.ObtenerClientePorID(r.Context(), *req.ClienteID)
+		cli, err := a.Store.ObtenerClientePorID(ctx, *req.ClienteID)
 		if err == store.ErrNotFound || (cli != nil && !cli.Activo) {
-			ResponderError(w, http.StatusBadRequest, "cliente_invalido", "Ese cliente no existe o está inactivo.")
-			return
+			return nil, problemaFlujo(http.StatusBadRequest, "cliente_invalido", "Ese cliente no existe o está inactivo.")
 		}
 		if err != nil || cli == nil {
-			ResponderError(w, http.StatusInternalServerError, "error_obtener_cliente", "No pudimos consultar el cliente.")
-			return
+			return nil, problemaFlujo(http.StatusInternalServerError, "error_obtener_cliente", "No pudimos consultar el cliente.")
 		}
 		cliente = cli
 	}
@@ -1591,50 +1653,41 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 	if req.DriveReferencias != nil {
 		referencias, err = validarReferenciasTrabajo(req.DriveReferencias)
 		if err != nil {
-			ResponderError(w, 400, "referencias_invalidas", err.Error())
-			return
+			return nil, problemaFlujo(400, "referencias_invalidas", err.Error())
 		}
 	}
-	referencias = a.enriquecerReferenciasTrabajo(r.Context(), referencias)
+	// El alta conserva referencias seleccionadas sin consultar Drive por defecto.
 	if !tipo.Activo {
-		ResponderError(w, http.StatusBadRequest, "tipo_invalido", "Elige un tipo de trabajo activo.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "tipo_invalido", "Elige un tipo de trabajo activo.")
 	}
 
 	// Pieza opcional: debe existir
 	if req.PiezaID != nil {
-		if _, err := a.Store.ObtenerPieza(r.Context(), *req.PiezaID); err == store.ErrNotFound {
-			ResponderError(w, http.StatusBadRequest, "pieza_invalida", "La pieza especificada no existe.")
-			return
+		if _, err := a.Store.ObtenerPieza(ctx, *req.PiezaID); err == store.ErrNotFound {
+			return nil, problemaFlujo(http.StatusBadRequest, "pieza_invalida", "La pieza especificada no existe.")
 		} else if err != nil {
-			ResponderError(w, http.StatusInternalServerError, "error_obtener_pieza", "Error al consultar la pieza.")
-			return
+			return nil, problemaFlujo(http.StatusInternalServerError, "error_obtener_pieza", "Error al consultar la pieza.")
 		}
 	}
 
 	asignadoID := strings.TrimSpace(req.AsignadoA)
 	if asignadoID == "" {
-		ResponderError(w, http.StatusBadRequest, "asignado_requerido", "Debes asignar la tarea a una persona.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "asignado_requerido", "Debes asignar la tarea a una persona.")
 	}
 
-	asignado, err := a.Store.ObtenerPerfilPorID(r.Context(), asignadoID)
+	asignado, err := a.Store.ObtenerPerfilPorID(ctx, asignadoID)
 	if err == store.ErrNotFound {
-		ResponderError(w, http.StatusNotFound, "asignado_no_encontrado", "La persona asignada no existe.")
-		return
+		return nil, problemaFlujo(http.StatusNotFound, "asignado_no_encontrado", "La persona asignada no existe.")
 	}
 	if err != nil {
-		ResponderError(w, http.StatusInternalServerError, "error_obtener_asignado", "Error al consultar la persona asignada.")
-		return
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_obtener_asignado", "Error al consultar la persona asignada.")
 	}
 
 	if asignado.Estado != store.EstadoAprobado {
-		ResponderError(w, http.StatusBadRequest, "asignado_no_aprobado", "Solo puedes asignar tareas a miembros aprobados del equipo.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "asignado_no_aprobado", "Solo puedes asignar tareas a miembros aprobados del equipo.")
 	}
 	if asignado.EsAdmin {
-		ResponderError(w, http.StatusBadRequest, "asignado_es_admin", "Los administradores no hacen trabajos: asigna la tarea a una persona del equipo.")
-		return
+		return nil, problemaFlujo(http.StatusBadRequest, "asignado_es_admin", "Los administradores no hacen trabajos: asigna la tarea a una persona del equipo.")
 	}
 
 	// Validación de rol del tipo de trabajo
@@ -1651,8 +1704,7 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 			if tipo.Rol != nil && tipo.Rol.Nombre != "" {
 				nombreRol = tipo.Rol.Nombre
 			}
-			ResponderError(w, http.StatusUnprocessableEntity, "rol_no_coincide", fmt.Sprintf("La persona no tiene asignado %s. Confirma la asignación si quieres continuar.", nombreRol))
-			return
+			return nil, problemaFlujo(http.StatusUnprocessableEntity, "rol_no_coincide", fmt.Sprintf("La persona no tiene asignado %s. Confirma la asignación si quieres continuar.", nombreRol))
 		}
 	}
 
@@ -1671,18 +1723,15 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 		DriveReferencias: referencias,
 	}
 
-	if req.DriveCrear != "" && (strings.TrimSpace(req.DriveCrear) == "" || req.DriveCarpetaID != "" || len([]rune(req.DriveCrear)) > 80) {
-		ResponderError(w, 400, "carpeta_invalida", "Elige una sola opción para la carpeta del trabajo.")
-		return
+	if req.DriveCrear != "" {
+		return nil, problemaFlujo(400, "carpeta_invalida", "Elige una carpeta existente de Drive.")
 	}
 	if req.DriveCarpetaID != "" {
 		if !driveIDValido(req.DriveCarpetaID) {
-			ResponderError(w, 400, "carpeta_invalida", "Selecciona una carpeta válida.")
-			return
+			return nil, problemaFlujo(400, "carpeta_invalida", "Selecciona una carpeta válida.")
 		}
-		if e := a.verificarCarpetaCliente(r.Context(), req.ClienteID, req.DriveCarpetaID); e != nil {
-			ResponderError(w, 400, "carpeta_invalida", e.Error())
-			return
+		if e := a.verificarCarpetaCliente(ctx, req.ClienteID, req.DriveCarpetaID); e != nil {
+			return nil, problemaFlujo(400, "carpeta_invalida", e.Error())
 		}
 	}
 	if req.DriveCarpetaID != "" {
@@ -1690,32 +1739,25 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 		u := "https://drive.google.com/drive/folders/" + req.DriveCarpetaID
 		tarea.DriveCarpetaURL = &u
 	}
-	creada, err := a.Store.CrearTarea(r.Context(), tarea)
+	if validar {
+		tarea.Cliente, tarea.Asignado = cliente, asignado
+		return tarea, nil
+	}
+	creada, err := a.Store.CrearTarea(ctx, tarea)
 	if err != nil {
 		if errors.Is(err, store.ErrClienteEliminado) {
-			ResponderError(w, 409, "cliente_eliminado", "Este cliente fue eliminado; no se puede abrir un trabajo para su ficha anterior.")
-			return
+			return nil, problemaFlujo(409, "cliente_eliminado", "Este cliente fue eliminado; no se puede abrir un trabajo para su ficha anterior.")
 		}
-		ResponderError(w, http.StatusInternalServerError, "error_crear_tarea", "No se pudo crear la tarea.")
-		return
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_crear_tarea", "No se pudo crear la tarea.")
 	}
 
-	if creada.DriveCarpetaID == nil {
-		if carpeta, e := a.crearCarpetaDeTrabajo(r.Context(), creada); e == nil {
-			if actualizada, e := a.Store.ActualizarCarpetaDriveTarea(r.Context(), creada.ID, carpeta.ID, carpeta.Enlace); e == nil {
-				creada = actualizada
-			} else {
-				log.Printf("drive F8: no se guardó carpeta para tarea %d", creada.ID)
-			}
-		} else if e != errDriveDesconectado {
-			log.Printf("drive F8: carpeta pendiente para tarea %d", creada.ID)
-		}
-	}
 	// Aviso push: tarea nueva.
-	a.AvisarTareaNueva(r.Context(), creada)
-	a.enriquecerTareasReferencias(r.Context(), []*store.Tarea{creada})
+	a.AvisarTareaNueva(ctx, creada)
+	if req.DriveCarpetaID != "" {
+		a.enriquecerTareasReferencias(ctx, []*store.Tarea{creada})
+	}
 
-	ResponderJSON(w, http.StatusCreated, creada)
+	return creada, nil
 }
 
 // POST /api/admin/tareas/{id}/aceptar
@@ -2014,32 +2056,38 @@ func (a *API) handleAdminPostCliente(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nombre := strings.TrimSpace(req.Nombre)
-	if len(nombre) < 1 || len(nombre) > 80 {
-		ResponderError(w, http.StatusBadRequest, "nombre_invalido", "El nombre del cliente debe tener entre 1 y 80 caracteres.")
+	creado, fallo := a.crearClienteCompartido(r.Context(), a.usuarioActual(r), req.Nombre, false)
+	if fallo != nil {
+		fallo.responder(w)
 		return
-	}
-
-	creado, err := a.Store.CrearCliente(r.Context(), nombre)
-	if err == store.ErrConflict || (err != nil && strings.Contains(strings.ToLower(err.Error()), "ya existe")) {
-		ResponderError(w, http.StatusConflict, "cliente_duplicado", "Ya existe un cliente con ese nombre.")
-		return
-	}
-	if err == store.ErrValidation {
-		ResponderError(w, http.StatusBadRequest, "nombre_invalido", "El nombre del cliente debe tener entre 1 y 80 caracteres.")
-		return
-	}
-	if err != nil {
-		ResponderError(w, http.StatusInternalServerError, "error_crear_cliente", "No se pudo crear el cliente.")
-		return
-	}
-
-	if actual, e := a.prepararAltaClienteDrive(r.Context(), creado); e == nil {
-		creado = actual
-	} else if e != errDriveDesconectado {
-		log.Printf("drive F8: carpeta pendiente para cliente %d", creado.ID)
 	}
 	ResponderJSON(w, http.StatusCreated, creado)
+}
+
+func (a *API) crearClienteCompartido(ctx context.Context, admin *store.Perfil, valor string, validar bool) (*store.Cliente, *falloFlujo) {
+	if admin == nil || !admin.EsAdmin || admin.Estado != store.EstadoAprobado {
+		return nil, problemaFlujo(403, "no_autorizado", "Solo un administrador puede crear clientes.")
+	}
+	nombre := strings.TrimSpace(valor)
+	if len(nombre) < 1 || len(nombre) > 80 {
+		return nil, problemaFlujo(http.StatusBadRequest, "nombre_invalido", "El nombre del cliente debe tener entre 1 y 80 caracteres.")
+	}
+
+	if validar {
+		return &store.Cliente{Nombre: nombre}, nil
+	}
+	creado, err := a.Store.CrearCliente(ctx, nombre)
+	if err == store.ErrConflict || (err != nil && strings.Contains(strings.ToLower(err.Error()), "ya existe")) {
+		return nil, problemaFlujo(http.StatusConflict, "cliente_duplicado", "Ya existe un cliente con ese nombre.")
+	}
+	if err == store.ErrValidation {
+		return nil, problemaFlujo(http.StatusBadRequest, "nombre_invalido", "El nombre del cliente debe tener entre 1 y 80 caracteres.")
+	}
+	if err != nil {
+		return nil, problemaFlujo(http.StatusInternalServerError, "error_crear_cliente", "No se pudo crear el cliente.")
+	}
+
+	return creado, nil
 }
 
 // PATCH /api/admin/clientes/{id}
@@ -2104,7 +2152,7 @@ func (a *API) handleAdminPatchCliente(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if clave == "notas" || clave == "descripcion" {
-				limite = 1000
+				limite = store.MaxNotasCliente
 			}
 			if len([]rune(s)) > limite {
 				ResponderError(w, http.StatusBadRequest, "campo_largo", "El campo "+clave+" supera el máximo de caracteres.")
@@ -2233,33 +2281,10 @@ func (a *API) handleGetYoEstadisticas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filtro := store.FiltroEstadisticasYo{}
-	desdeStr := strings.TrimSpace(r.URL.Query().Get("desde"))
-	hastaStr := strings.TrimSpace(r.URL.Query().Get("hasta"))
-
-	if desdeStr != "" || hastaStr != "" {
-		if desdeStr == "" || hastaStr == "" {
-			ResponderError(w, http.StatusBadRequest, "rango_invalido", "Debes especificar tanto 'desde' como 'hasta'.")
-			return
-		}
-		tDesde, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
-		tHasta, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
-		if errD != nil || errH != nil {
-			ResponderError(w, http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
-			return
-		}
-		if tDesde.After(tHasta) {
-			ResponderError(w, http.StatusBadRequest, "rango_invalido", "La fecha 'desde' no puede ser posterior a 'hasta'.")
-			return
-		}
-		if tHasta.Sub(tDesde) > 5*366*24*time.Hour {
-			ResponderError(w, http.StatusBadRequest, "rango_excedido", "El rango de fechas no puede superar los 5 años.")
-			return
-		}
-		dInicio := store.InicioDiaBogota(tDesde)
-		hFin := store.FinDiaBogota(tHasta)
-		filtro.Desde = &dInicio
-		filtro.Hasta = &hFin
+	filtro, fallo := filtroEstadisticasYo(strings.TrimSpace(r.URL.Query().Get("desde")), strings.TrimSpace(r.URL.Query().Get("hasta")))
+	if fallo != nil {
+		fallo.responder(w)
+		return
 	}
 
 	stats, err := a.Store.ObtenerEstadisticasYo(r.Context(), yo.ID, filtro)
@@ -2277,69 +2302,10 @@ func (a *API) handleAdminGetEstadisticas(w http.ResponseWriter, r *http.Request)
 	hastaStr := strings.TrimSpace(r.URL.Query().Get("hasta"))
 	agruparStr := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("agrupar")))
 
-	ahoraBog := time.Now().In(store.LocBogota)
-	var tDesde, tHasta time.Time
-
-	if desdeStr != "" && hastaStr != "" {
-		d, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
-		h, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
-		if errD != nil || errH != nil {
-			ResponderError(w, http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
-			return
-		}
-		tDesde = d
-		tHasta = h
-	} else if desdeStr != "" && hastaStr == "" {
-		d, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
-		if errD != nil {
-			ResponderError(w, http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
-			return
-		}
-		tDesde = d
-		tHasta = ahoraBog
-	} else if desdeStr == "" && hastaStr != "" {
-		h, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
-		if errH != nil {
-			ResponderError(w, http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
-			return
-		}
-		tDesde = h.AddDate(0, 0, -30)
-		tHasta = h
-	} else {
-		tDesde = ahoraBog.AddDate(0, 0, -30)
-		tHasta = ahoraBog
-	}
-
-	if tDesde.After(tHasta) {
-		ResponderError(w, http.StatusBadRequest, "rango_invalido", "La fecha 'desde' no puede ser posterior a 'hasta'.")
+	filtro, fallo := filtroEstadisticasAdmin(desdeStr, hastaStr, agruparStr, time.Now())
+	if fallo != nil {
+		fallo.responder(w)
 		return
-	}
-
-	diasDiferencia := int(tHasta.Sub(tDesde).Hours() / 24)
-	if diasDiferencia > 5*366 {
-		ResponderError(w, http.StatusBadRequest, "rango_excedido", "El rango de fechas no puede superar los 5 años.")
-		return
-	}
-
-	if agruparStr != "" {
-		if agruparStr != "dia" && agruparStr != "semana" && agruparStr != "mes" {
-			ResponderError(w, http.StatusBadRequest, "agrupar_invalido", "El parámetro agrupar debe ser 'dia', 'semana' o 'mes'.")
-			return
-		}
-	} else {
-		if diasDiferencia <= 92 {
-			agruparStr = "dia"
-		} else if diasDiferencia < 365 {
-			agruparStr = "semana"
-		} else {
-			agruparStr = "mes"
-		}
-	}
-
-	filtro := store.FiltroEstadisticasAdmin{
-		Desde:   store.InicioDiaBogota(tDesde),
-		Hasta:   store.FinDiaBogota(tHasta),
-		Agrupar: agruparStr,
 	}
 
 	if pID := strings.TrimSpace(r.URL.Query().Get("persona_id")); pID != "" {
@@ -2365,4 +2331,94 @@ func (a *API) handleAdminGetEstadisticas(w http.ResponseWriter, r *http.Request)
 	}
 
 	ResponderJSON(w, http.StatusOK, stats)
+}
+
+func filtroEstadisticasYo(desdeStr, hastaStr string) (store.FiltroEstadisticasYo, *falloFlujo) {
+	filtro := store.FiltroEstadisticasYo{}
+
+	if desdeStr != "" || hastaStr != "" {
+		if desdeStr == "" || hastaStr == "" {
+			return filtro, problemaFlujo(http.StatusBadRequest, "rango_invalido", "Debes especificar tanto 'desde' como 'hasta'.")
+		}
+		tDesde, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
+		tHasta, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
+		if errD != nil || errH != nil {
+			return filtro, problemaFlujo(http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
+		}
+		if tDesde.After(tHasta) {
+			return filtro, problemaFlujo(http.StatusBadRequest, "rango_invalido", "La fecha 'desde' no puede ser posterior a 'hasta'.")
+		}
+		if tHasta.Sub(tDesde) > 5*366*24*time.Hour {
+			return filtro, problemaFlujo(http.StatusBadRequest, "rango_excedido", "El rango de fechas no puede superar los 5 años.")
+		}
+		dInicio := store.InicioDiaBogota(tDesde)
+		hFin := store.FinDiaBogota(tHasta)
+		filtro.Desde = &dInicio
+		filtro.Hasta = &hFin
+	}
+
+	return filtro, nil
+}
+
+func filtroEstadisticasAdmin(desdeStr, hastaStr, agruparStr string, ahora time.Time) (store.FiltroEstadisticasAdmin, *falloFlujo) {
+	ahoraBog := ahora.In(store.LocBogota)
+	var tDesde, tHasta time.Time
+
+	if desdeStr != "" && hastaStr != "" {
+		d, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
+		h, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
+		if errD != nil || errH != nil {
+			return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
+		}
+		tDesde = d
+		tHasta = h
+	} else if desdeStr != "" && hastaStr == "" {
+		d, errD := time.ParseInLocation("2006-01-02", desdeStr, store.LocBogota)
+		if errD != nil {
+			return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
+		}
+		tDesde = d
+		tHasta = ahoraBog
+	} else if desdeStr == "" && hastaStr != "" {
+		h, errH := time.ParseInLocation("2006-01-02", hastaStr, store.LocBogota)
+		if errH != nil {
+			return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "formato_fecha_invalido", "Las fechas deben tener el formato YYYY-MM-DD.")
+		}
+		tDesde = h.AddDate(0, 0, -30)
+		tHasta = h
+	} else {
+		tDesde = ahoraBog.AddDate(0, 0, -30)
+		tHasta = ahoraBog
+	}
+
+	if tDesde.After(tHasta) {
+		return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "rango_invalido", "La fecha 'desde' no puede ser posterior a 'hasta'.")
+	}
+
+	diasDiferencia := int(tHasta.Sub(tDesde).Hours() / 24)
+	if diasDiferencia > 5*366 {
+		return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "rango_excedido", "El rango de fechas no puede superar los 5 años.")
+	}
+
+	if agruparStr != "" {
+		if agruparStr != "dia" && agruparStr != "semana" && agruparStr != "mes" {
+			return store.FiltroEstadisticasAdmin{}, problemaFlujo(http.StatusBadRequest, "agrupar_invalido", "El parámetro agrupar debe ser 'dia', 'semana' o 'mes'.")
+		}
+	} else {
+		if diasDiferencia <= 92 {
+			agruparStr = "dia"
+		} else if diasDiferencia < 365 {
+			agruparStr = "semana"
+		} else {
+			agruparStr = "mes"
+		}
+	}
+
+	filtro := store.FiltroEstadisticasAdmin{
+		Desde:   store.InicioDiaBogota(tDesde),
+		Hasta:   store.FinDiaBogota(tHasta),
+		Agrupar: agruparStr,
+	}
+
+	return filtro, nil
 }
