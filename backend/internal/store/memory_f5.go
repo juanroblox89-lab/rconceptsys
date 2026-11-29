@@ -333,6 +333,9 @@ func (m *MemoryStore) ListarAsignaciones(ctx context.Context, filtro FiltroAsign
 
 	var res []*AsignacionResumen
 	for _, t := range m.tareas {
+		if (t.ArchivadoEn != nil) != filtro.SoloArchivadas {
+			continue
+		}
 		if filtro.PersonaID != nil && t.AsignadoA != *filtro.PersonaID {
 			continue
 		}

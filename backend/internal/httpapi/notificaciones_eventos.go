@@ -122,7 +122,7 @@ func (a *API) avisarPedidoDeNuevo(ctx context.Context, tarea *store.Tarea, actor
 	}
 	cuerpo = cuerpoAvisoConGuion(cuerpo, tarea)
 	clave := fmt.Sprintf("pedido-de-nuevo:%d:%d", tarea.ID, time.Now().UnixNano())
-	aviso := AvisoPush{Titulo: "Te pidieron rehacer un trabajo", Cuerpo: cuerpo, URL: urlTarea(tarea.ID), Etiqueta: "pedido-de-nuevo"}
+	aviso := AvisoPush{Titulo: tituloConHoraLimite("Te pidieron rehacer un trabajo", tarea), Cuerpo: cuerpo, URL: urlTarea(tarea.ID), Etiqueta: "pedido-de-nuevo"}
 	miembros, err := a.Store.ListarEquipo(ctx)
 	if err != nil {
 		log.Printf("[avisos] destinatarios de reapertura: %v", err)
@@ -130,7 +130,7 @@ func (a *API) avisarPedidoDeNuevo(ctx context.Context, tarea *store.Tarea, actor
 	for _, m := range miembros {
 		if m.EsAdmin && m.ID != actorID && m.ID != tarea.AsignadoA {
 			avisoAdmin := aviso
-			avisoAdmin.Titulo = "Se pidió rehacer un trabajo"
+			avisoAdmin.Titulo = tituloConHoraLimite("Se pidió rehacer un trabajo", tarea)
 			a.encolarSinEnviar(ctx, m.ID, avisoAdmin, clave)
 		}
 	}
@@ -168,7 +168,7 @@ func (a *API) avisarPedidoActualizado(ctx context.Context, tarea *store.Tarea, a
 	}
 	claveEvento := fmt.Sprintf("%s:%d", clave, time.Now().Unix()/15)
 	a.avisar(ctx, tarea.AsignadoA, AvisoPush{
-		Titulo:   "Pedido actualizado",
+		Titulo:   tituloConHoraLimite("Pedido actualizado", tarea),
 		Cuerpo:   cuerpo,
 		URL:      fmt.Sprintf("/trabajos/%d?desde=tareas", tarea.ID),
 		Etiqueta: "tarea-editada",

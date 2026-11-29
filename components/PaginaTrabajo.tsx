@@ -11,7 +11,9 @@ import { Modal } from "@/components/ui/Modal";
 import { Esqueleto } from "@/components/ui/Esqueleto";
 import { CarpetaDriveTarea } from "@/components/ui/CarpetaDriveTarea";
 import { ReferenciasDriveTrabajo } from "@/components/ui/ReferenciasDriveTrabajo";
-import { EstadoTrabajo, fechaTrabajo } from "./FilaTrabajo";
+import { EstadoTrabajo } from "./FilaTrabajo";
+import { fechaEntrega } from "@/lib/fecha-entrega";
+import { BotonArchivoTrabajo, PublicacionesTrabajo } from "./AccionesDiciembre";
 import { FormularioAsignacion } from "./FormularioAsignacion";
 import { AdjuntosGuardados } from "./AdjuntosAsignacion";
 import { GuionTrabajo } from "./GuionTrabajo";
@@ -74,6 +76,7 @@ export function PaginaTrabajo({ id, origen = "asignaciones", persona = "", pedir
       <div><h1>{id === undefined ? "Asignar trabajo" : tarea?.titulo ?? "Trabajo"}</h1>{tarea?.cliente && <p>{tarea.cliente.nombre}</p>}</div>
       {tarea && <div className={styles.acciones}>
         <EstadoTrabajo tarea={tarea} />
+        <BotonArchivoTrabajo tarea={tarea} admin={admin} onCambio={archivado => setRespuesta({ ...tarea, [admin ? "archivado_en" : "archivado_asignado_en"]: archivado ? new Date().toISOString() : undefined })} />
         {admin && tarea.estado === "aceptada" && <BotonPedirDeNuevo id={tarea.id} onClick={() => setReabrir(true)} />}
       </div>}
     </header>
@@ -96,7 +99,7 @@ export function PaginaTrabajo({ id, origen = "asignaciones", persona = "", pedir
         <h2>Datos del trabajo</h2><dl className={styles.datosTrabajo}>
           <div><dt>Persona</dt><dd>{tarea.asignado?.nombre ?? "Sin asignar"}</dd></div>
           <div><dt>Tipo de trabajo</dt><dd>{tarea.tipo?.nombre ?? "Trabajo"}</dd></div>
-          <div><dt>Fecha de entrega</dt><dd>{fechaTrabajo(tarea.fecha_limite)}</dd></div>
+          <div><dt>Fecha de entrega</dt><dd>{fechaEntrega(tarea)?.relativa ?? "Sin fecha límite"}</dd></div>
           {tarea.pieza && <div><dt>Pieza</dt><dd>{tarea.pieza.nombre}</dd></div>}
           <div><dt>Especificaciones</dt><dd className={styles.textoLargo}>{tarea.descripcion || tarea.titulo}</dd></div>
         </dl>
@@ -111,6 +114,7 @@ export function PaginaTrabajo({ id, origen = "asignaciones", persona = "", pedir
         {(tarea.drive_referencias != null || !(tarea.drive_carpeta_id || tarea.drive_carpeta_url)) && <CarpetaDriveTarea tarea={tarea} onActualizada={setRespuesta} />}
         {tarea.estado === "hecha" && <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} href={`/tareas?tarea=${tarea.id}#tarea-${tarea.id}`}>Revisar entrega</Link>}
       </section>}
+      {tarea && <PublicacionesTrabajo tarea={tarea} editable={admin || perfil?.id === tarea.asignado_a} onGuardado={publicaciones => setRespuesta({ ...tarea, publicaciones })} />}
       {editable && <Boton variante="peligro" onClick={() => { setError(""); setConfirmar(true); }}>Cancelar trabajo</Boton>}
     </>}
     {reabrir && admin && tarea?.estado === "aceptada" && <ModalPedirDeNuevo tarea={tarea} onCerrar={() => setReabrir(false)} onGuardado={actual => {

@@ -31,6 +31,8 @@ func (a *API) handleAdminPostTareaPedirDeNuevo(w http.ResponseWriter, r *http.Re
 	}
 	var body struct {
 		Motivo string `json:"motivo"`
+		Fecha  string `json:"fecha_limite"`
+		Hora   string `json:"hora_limite"`
 	}
 	if len(datos) > 0 && json.Unmarshal(datos, &body) != nil {
 		ResponderError(w, 400, "cuerpo_invalido", "Revisa los datos del pedido.")
@@ -43,12 +45,24 @@ func (a *API) handleAdminPostTareaPedirDeNuevo(w http.ResponseWriter, r *http.Re
 	motivo := strings.TrimSpace(body.Motivo)
 	actor := a.usuarioActual(r)
 	ctx := r.Context()
-	tarea, err := a.Store.PedirDeNuevoTarea(ctx, id, actor.ID, motivo)
+	var plazo []string
+	if body.Fecha != "" || body.Hora != "" {
+		hora, e := store.NormalizarHoraLimite(body.Hora)
+		_, e2 := store.PlazoEntrega(body.Fecha, hora)
+		if e != nil || e2 != nil {
+			ResponderError(w, 400, "plazo_invalido", "Selecciona una fecha y hora válidas.")
+			return
+		}
+		plazo = []string{body.Fecha, hora}
+	}
+	tarea, err := a.Store.PedirDeNuevoTarea(ctx, id, actor.ID, motivo, plazo...)
 	switch {
+	case errors.Is(err, store.ErrClienteEliminado):
+		ResponderError(w, 409, "cliente_eliminado", "Este cliente fue eliminado; no se puede volver a abrir el trabajo.")
 	case errors.Is(err, store.ErrPurgaEnCurso):
 		ResponderError(w, 409, "purga_en_curso", "Hay una limpieza de archivos en curso. Intenta de nuevo en unos minutos.")
 	case errors.Is(err, store.ErrCortePagado):
-		ResponderError(w, 409, "corte_pagado", "Ese trabajo ya está incluido en un corte pagado. Crea un trabajo nuevo para el rehacer.")
+		ResponderError(w, 409, "corte_pagado", "Ese trabajo ya se pagó. Crea un trabajo nuevo si necesitas pedirlo otra vez.")
 	case errors.Is(err, store.ErrConflict):
 		ResponderError(w, 409, "estado_invalido", "Solo puedes pedir de nuevo un trabajo ya aprobado.")
 	case errors.Is(err, store.ErrNotFound):

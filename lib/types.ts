@@ -210,6 +210,8 @@ export interface ReferenciaDriveCliente {
 }
 
 export interface Cliente {
+  descripcion?: string | null;
+  redes?: string[];
   drive_referencias?: ReferenciaDriveCliente[];
   drive_referencia_id?: string | null;
   drive_referencia_nombre?: string | null;
@@ -341,7 +343,17 @@ export interface ReferenciaDriveTrabajo {
   ruta?: string;
 }
 
+export interface Publicacion {
+  url: string;
+  red: "Instagram" | "TikTok" | "YouTube" | "Facebook" | "Otro";
+}
+
 export interface Tarea {
+  publicaciones?: Publicacion[];
+  archivado_en?: string;
+  archivado_asignado_en?: string;
+  hora_limite?: string;
+  entrega_limite_en?: string;
   drive_referencias?: ReferenciaDriveTrabajo[] | null;
   id: number;
   tipo_id: number;

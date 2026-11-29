@@ -7,12 +7,12 @@ import (
 	"time"
 )
 
-func (m *MemoryStore) TareasVencidas(_ context.Context, fecha string) ([]*Tarea, error) {
+func (m *MemoryStore) TareasVencidas(_ context.Context, ahora time.Time) ([]*Tarea, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var tareas []*Tarea
 	for _, t := range m.tareas {
-		if (t.Estado == EstadoTareaPendiente || t.Estado == EstadoTareaRechazada) && t.FechaLimite != nil && *t.FechaLimite < fecha {
+		if p := t.PlazoEntrega(); (t.Estado == EstadoTareaPendiente || t.Estado == EstadoTareaRechazada) && p != nil && p.Before(ahora) {
 			tareas = append(tareas, m.clonarTareaLocked(t))
 		}
 	}

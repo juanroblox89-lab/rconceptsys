@@ -7,14 +7,15 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("recurso no encontrado")
-	ErrConflict     = errors.New("conflicto con registro existente")
-	ErrUnauthorized = errors.New("no autorizado")
-	ErrForbidden    = errors.New("acceso denegado")
-	ErrLastAdmin    = errors.New("no se puede degradar o remover al último administrador")
-	ErrValidation   = errors.New("error de validación")
-	ErrRateLimited  = errors.New("límite de velocidad excedido")
-	ErrCortePagado  = errors.New("trabajo incluido en un corte pagado")
+	ErrNotFound         = errors.New("recurso no encontrado")
+	ErrConflict         = errors.New("conflicto con registro existente")
+	ErrUnauthorized     = errors.New("no autorizado")
+	ErrForbidden        = errors.New("acceso denegado")
+	ErrLastAdmin        = errors.New("no se puede degradar o remover al último administrador")
+	ErrValidation       = errors.New("error de validación")
+	ErrRateLimited      = errors.New("límite de velocidad excedido")
+	ErrClienteEliminado = errors.New("cliente eliminado")
+	ErrCortePagado      = errors.New("trabajo incluido en un corte pagado")
 )
 
 type EstadoPerfil string
@@ -111,6 +112,9 @@ func ReferenciasDeCliente(lista []ReferenciaDrive, id, nombre, enlace *string) [
 }
 
 type Cliente struct {
+	EliminadoEn           *time.Time        `json:"-"`
+	Descripcion           *string           `json:"descripcion,omitempty"`
+	Redes                 []string          `json:"redes,omitempty"`
 	DriveReferencias      []ReferenciaDrive `json:"drive_referencias"`
 	DriveReferenciaID     *string           `json:"drive_referencia_id,omitempty"`
 	DriveReferenciaNombre *string           `json:"drive_referencia_nombre,omitempty"`
@@ -148,6 +152,7 @@ type ReferenciaDriveTrabajo struct {
 }
 
 type EntregaInput struct {
+	Publicaciones []Publicacion            `json:"publicaciones,omitempty"`
 	Metodo        string                   `json:"metodo_entrega"`
 	Nota          *string                  `json:"nota"`
 	Cantidad      *int                     `json:"cantidad"`
@@ -225,6 +230,11 @@ type ResultadoReversionEntrega struct {
 const MaxCaracteresGuion = 20_000
 
 type Tarea struct {
+	Publicaciones           []Publicacion            `json:"publicaciones,omitempty"`
+	HoraLimite              string                   `json:"hora_limite,omitempty"`
+	EntregaLimiteEn         *time.Time               `json:"entrega_limite_en,omitempty"`
+	ArchivadoEn             *time.Time               `json:"archivado_en,omitempty"`
+	ArchivadoAsignadoEn     *time.Time               `json:"archivado_asignado_en,omitempty"`
 	DriveReferencias        []ReferenciaDriveTrabajo `json:"drive_referencias"`
 	ID                      int64                    `json:"id"`
 	TipoID                  int                      `json:"tipo_id"`
@@ -304,10 +314,14 @@ type ResumenFacturasPersona struct {
 }
 
 type FiltroTareas struct {
-	ConCarpetaDrive bool
-	Estado          *EstadoTarea
-	AsignadoA       *string
-	ClienteID       *int
+	SoloArchivadas    bool
+	ArchivoPersonal   bool
+	IncluirArchivadas bool
+	Limite            int
+	ConCarpetaDrive   bool
+	Estado            *EstadoTarea
+	AsignadoA         *string
+	ClienteID         *int
 }
 
 // Modelos F3: Estadísticas
@@ -495,7 +509,10 @@ type Store interface {
 	EntregarTarea(ctx context.Context, id int64, asignadoID string, entrada EntregaInput) (*Tarea, error)
 	RevertirEntregaTarea(ctx context.Context, id int64, asignadoID string) (*ResultadoReversionEntrega, error)
 	AceptarTarea(ctx context.Context, id int64, adminID string, cantidad *int) (*Tarea, error)
-	PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string) (*Tarea, error)
+	EliminarCliente(ctx context.Context, id int, nombre string) error
+	ArchivarTarea(ctx context.Context, id int64, actor string, archivar bool) error
+	GuardarPublicaciones(ctx context.Context, id int64, actor string, enlaces []Publicacion) ([]Publicacion, error)
+	PedirDeNuevoTarea(ctx context.Context, id int64, adminID string, motivo string, plazo ...string) (*Tarea, error)
 	RechazarTarea(ctx context.Context, id int64, adminID string, motivo string) (*Tarea, error)
 	RechazarTareaConDetalle(ctx context.Context, id int64, adminID string, motivo string, driveAdjuntos []ReferenciaDriveTrabajo) (*Tarea, error)
 	ObtenerHistorialTarea(ctx context.Context, tareaID int64) ([]*TareaHistorialItem, error)

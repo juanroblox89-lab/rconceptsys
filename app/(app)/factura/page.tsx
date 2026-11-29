@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { Receipt, ChevronDown, ChevronUp } from "lucide-react";
 import { api } from "@/lib/api";
-import { CortePropio } from "@/components/CortePropio";
 import { usePerfilActual } from "@/components/AppShell";
 import Link from "next/link";
 import { FacturaMiaRespuesta } from "@/lib/types";
@@ -54,7 +53,7 @@ export default function MiFacturaPage() {
     if (!iso) return "—";
     try {
       // Una fecha sola (AAAA-MM-DD) se lee al mediodía local: a medianoche UTC en Colombia sale el día anterior.
-      const d = new Date(iso.length <= 10 ? `T12:00:00` : iso);
+      const d = new Date(iso.length <= 10 ? `${iso}T12:00:00` : iso);
       return d.toLocaleDateString("es-CO", {
         day: "2-digit",
         month: "2-digit",
@@ -74,7 +73,6 @@ export default function MiFacturaPage() {
     <div className={styles.container}>
       <CabeceraPagina titulo="Mi factura" acciones={admin && <Link className="rc-btn rc-btn--secundario rc-btn--sm" href="/admin?pestana=facturas">Ver facturas del equipo</Link>} />
 
-      <CortePropio />
       {cargando ? (
         <div style={{ maxWidth: 640, margin: "2rem auto", width: "100%" }}>
           <Esqueleto filas={4} />

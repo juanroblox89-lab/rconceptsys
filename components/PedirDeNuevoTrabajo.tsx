@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Tarea } from "@/lib/types";
 import { Boton } from "@/components/ui/Boton";
+import { diaBogota, HORA_PREDETERMINADA } from "@/lib/fecha-entrega";
+import { CampoFecha, CampoHora } from "@/components/ui/CamposEspeciales";
 import { Campo } from "@/components/ui/Campo";
 import { Modal } from "@/components/ui/Modal";
 import styles from "./FlujoTrabajo.module.css";
@@ -26,6 +28,8 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
   const formId = useId();
   const ayudaId = useId();
   const [motivo, setMotivo] = useState("");
+  const [fecha, setFecha] = useState(() => tarea.fecha_limite && tarea.fecha_limite >= diaBogota() ? tarea.fecha_limite : diaBogota());
+  const [hora, setHora] = useState(tarea.hora_limite || HORA_PREDETERMINADA);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const pendiente = useRef(false);
@@ -34,7 +38,7 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
   const cerrar = () => { if (!pendiente.current) onCerrar(); };
 
   return <Modal className={styles.dialogo} titulo="¿Pedir de nuevo este trabajo?"
-    descripcion="El trabajo vuelve a pendiente y sale del corte si aún no se pagó."
+    descripcion="El trabajo vuelve a pendiente con el plazo que elijas. Solo puedes hacerlo si aún no se pagó."
     onCerrar={cerrar}
     accionSecundaria={<Boton variante="secundario" disabled={guardando} onClick={cerrar}>Volver</Boton>}
     accionPrimaria={<Boton variante="primario" type="submit" form={formId} cargando={guardando} disabled={excedido} aria-label="Confirmar pedido">Pedir de nuevo</Boton>}>
@@ -46,7 +50,7 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
       setError("");
       let actual: Tarea;
       try {
-        actual = await api.adminPedirDeNuevoTarea(tarea.id, motivo.trim());
+        actual = await api.adminPedirDeNuevoTarea(tarea.id, motivo.trim(), fecha, hora);
       } catch (e) {
         setError(e instanceof Error ? e.message : "No pudimos volver a pedir el trabajo.");
         return;
@@ -56,6 +60,10 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
       }
       onGuardado(actual);
     }}>
+      <div className={styles.camposPlazo}>
+        <CampoFecha etiqueta="Fecha de entrega" valor={fecha} onCambio={setFecha} requerido disabled={guardando} />
+        <CampoHora etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={v => setHora(v || HORA_PREDETERMINADA)} disabled={guardando} />
+      </div>
       <Campo etiqueta="Motivo (opcional)" como="textarea" filas={4} value={motivo} disabled={guardando}
         aria-invalid={excedido || undefined} aria-describedby={ayudaId}
         onChange={e => { setMotivo(e.target.value); setError(""); }} />

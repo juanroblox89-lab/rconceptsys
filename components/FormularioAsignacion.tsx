@@ -1,7 +1,8 @@
 "use client";
 
 import { Casilla } from "@/components/ui/Casilla";
-import { CampoFecha } from "@/components/ui/CamposEspeciales";
+import { HORA_PREDETERMINADA } from "@/lib/fecha-entrega";
+import { CampoFecha, CampoHora } from "@/components/ui/CamposEspeciales";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { api } from "@/lib/api";
@@ -36,6 +37,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
   const [tipo, setTipo] = useState(String(tarea?.tipo_id ?? ""));
   const [pieza, setPieza] = useState("");
   const [fecha, setFecha] = useState(tarea?.fecha_limite ?? "");
+  const [hora, setHora] = useState(tarea?.hora_limite || HORA_PREDETERMINADA);
   const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? tarea?.titulo ?? "");
   const [guion, setGuion] = useState(tarea?.guion ?? "");
   const [guionAbierto, setGuionAbierto] = useState(() => Boolean(normalizarGuion(tarea?.guion)));
@@ -85,7 +87,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
   const baseSucio = Boolean(catalogo) && (trabajoActual
     ? persona !== trabajoActual.asignado_a ||
       tipo !== String(trabajoActual.tipo_id) ||
-      fecha !== (trabajoActual.fecha_limite ?? "") ||
+      fecha !== (trabajoActual.fecha_limite ?? "") || hora !== (trabajoActual.hora_limite || HORA_PREDETERMINADA) ||
       descripcion.trim() !== (trabajoActual.descripcion ?? trabajoActual.titulo).trim() ||
       cambioGuion.guion !== undefined ||
       forzar ||
@@ -96,7 +98,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
       persona !== personaInicial ||
       tipo !== "" ||
       pieza !== "" ||
-      fecha !== "" ||
+      fecha !== "" || hora !== HORA_PREDETERMINADA ||
       descripcion !== "" ||
       cambioGuion.guion !== undefined ||
       forzar ||
@@ -203,15 +205,16 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
         setError("Escribe las especificaciones con al menos tres letras o números.");
         return;
       }
-      const datos = { asignado_a: persona, tipo_id: Number(tipo), fecha_limite: fecha, descripcion: texto, ...cambioGuion };
+      const datos = { asignado_a: persona, tipo_id: Number(tipo), fecha_limite: fecha, hora_limite: hora, descripcion: texto, ...cambioGuion };
       const esCreacion = !trabajoActual;
       let actual: Tarea;
       if (trabajoActual) {
-        const { asignado_a, tipo_id, fecha_limite, descripcion } = datos;
+        const { asignado_a, tipo_id, fecha_limite, hora_limite, descripcion } = datos;
         const cambios = {
           ...(referenciasEditadas ? { drive_referencias: referencias } : {}),
           ...(trabajoActual.asignado_a !== asignado_a ? { asignado_a } : {}),
           ...(trabajoActual.tipo_id !== tipo_id ? { tipo_id } : {}),
+           ...((trabajoActual.hora_limite || HORA_PREDETERMINADA) !== hora_limite ? { hora_limite } : {}),
           ...((trabajoActual.fecha_limite ?? "") !== fecha_limite ? { fecha_limite } : {}),
           ...((trabajoActual.descripcion ?? trabajoActual.titulo).trim() !== descripcion ? { descripcion } : {}),
           ...cambioGuion,
@@ -271,7 +274,10 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
           <option value="">Selecciona un tipo</option>
           {catalogo.tipos.filter((t) => t.activo || t.id === tarea?.tipo_id).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
         </Campo>
-        <CampoFecha etiqueta="Fecha de entrega" requerido={!tarea || !!tarea.fecha_limite} valor={fecha} onCambio={setFecha} />
+                 <div className={styles.camposPlazo}>
+           <CampoFecha etiqueta="Fecha de entrega" requerido={!tarea || !!tarea.fecha_limite} valor={fecha} onCambio={setFecha} />
+           <CampoHora etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={v => setHora(v || HORA_PREDETERMINADA)} disabled={ocupado} />
+         </div>
         <SelectorCarpetaTrabajo key={cliente} clienteId={clienteActual?.id} valor={referencias} onChange={cambiarReferencias} deshabilitado={ocupado} />
         <Campo como="textarea" filas={5} etiqueta="Especificaciones" placeholder="En este video, coge los medios de..." required maxLength={1000} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
         <div className={styles.guionEditor}>

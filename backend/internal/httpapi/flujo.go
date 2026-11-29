@@ -150,6 +150,14 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			campos[k] = guion
+		case "hora_limite":
+			h, ok := v.(string)
+			hora, err := store.NormalizarHoraLimite(h)
+			if !ok || err != nil {
+				ResponderError(w, 400, "hora_invalida", "Selecciona una hora de entrega válida.")
+				return
+			}
+			campos[k] = hora
 		case "descripcion", "fecha_limite":
 			s, ok := v.(string)
 			if !ok || len([]rune(s)) > 1000 {
@@ -250,6 +258,10 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 			if t.Descripcion != nil && v == *t.Descripcion {
 				delete(campos, k)
 			}
+		case "hora_limite":
+			if v == t.HoraLimite {
+				delete(campos, k)
+			}
 		case "fecha_limite":
 			if t.FechaLimite != nil && v == *t.FechaLimite {
 				delete(campos, k)
@@ -296,6 +308,13 @@ func (a *API) handleAdminPatchTarea(w http.ResponseWriter, r *http.Request) {
 	}
 	a.enriquecerTareasReferencias(r.Context(), []*store.Tarea{actualizado})
 	ResponderJSON(w, 200, actualizado)
+}
+
+func tituloConHoraLimite(titulo string, t *store.Tarea) string {
+	if plazo := t.PlazoEntrega(); plazo != nil {
+		return titulo + " a las " + store.HoraLimiteTexto(*plazo)
+	}
+	return titulo
 }
 
 func datosAvisoTarea(t *store.Tarea) string {

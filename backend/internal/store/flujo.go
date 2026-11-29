@@ -35,6 +35,9 @@ func (m *MemoryStore) ActualizarTarea(ctx context.Context, id int64, campos map[
 			t.AsignadorID = &actor
 		}
 	}
+	if v, ok := campos["hora_limite"].(string); ok {
+		t.HoraLimite = v
+	}
 	if v, ok := campos["titulo"].(string); ok {
 		t.Titulo = v
 	}

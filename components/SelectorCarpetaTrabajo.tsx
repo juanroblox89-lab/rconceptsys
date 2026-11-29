@@ -22,6 +22,7 @@ export function SelectorCarpetaTrabajo({ clienteId, valor, onChange, deshabilita
   const [confirmar, setConfirmar] = useState<number | null>(null);
   const [avisoPara, setAvisoPara] = useState<number | "nueva" | null>(null);
   const [abriendo, setAbriendo] = useState<number | "nueva" | null>(null);
+  const [avisoCarpeta, setAvisoCarpeta] = useState("");
   const [error, setError] = useState("");
   const dialogo = useRef<DialogoPicker | null>(null);
   const vigente = useRef(false);
@@ -49,6 +50,7 @@ export function SelectorCarpetaTrabajo({ clienteId, valor, onChange, deshabilita
     const boton = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setError("");
     setConfirmar(null);
+    setAvisoCarpeta("");
     setAbriendo(indice ?? "nueva");
     const restaurar = () => {
       if (!vigente.current) return;
@@ -62,6 +64,7 @@ export function SelectorCarpetaTrabajo({ clienteId, valor, onChange, deshabilita
         maxItems: 1,
         dialogoRef: dialogo,
         vigenteRef: vigente,
+        onAbrir: (_, aviso) => setAvisoCarpeta(aviso),
         onCancelar: restaurar,
         onError: (msg) => {
           if (!vigente.current) return;
@@ -165,6 +168,7 @@ export function SelectorCarpetaTrabajo({ clienteId, valor, onChange, deshabilita
         <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Añadir carpeta
       </Boton></div>
     )}
+    {avisoCarpeta && <p className={styles.ayuda} role="status">{avisoCarpeta}</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;
 }

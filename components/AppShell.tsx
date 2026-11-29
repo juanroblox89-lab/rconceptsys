@@ -6,8 +6,7 @@ import { usePathname } from "next/navigation";
 import { PanelLeftOpen } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui/Avatar";
-import { Sidebar, navItems } from "@/components/Sidebar";
-import { rutaVisible } from "@/lib/rutas-ria";
+import { Sidebar, esCamarografo, itemsNavegacion } from "@/components/Sidebar";
 import { CampanaNotificaciones } from "@/components/CampanaNotificaciones";
 import { FondoApariencia } from "@/components/FondoApariencia";
 import { CambiosSinGuardarProvider } from "@/components/CambiosSinGuardar";
@@ -147,8 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Riel flotante (solo desktop con la sidebar colapsada). */}
       <nav className={`${styles.rail} ${collapsed ? styles.railVisible : ""}`} data-rc-chrome="rail" aria-label="Accesos">
         <div className={styles.railGroup}>
-          {navItems
-            .filter((item) => rutaVisible(item, yo))
+          {itemsNavegacion(yo)
             .map(({ title, href, icon: Icon }) => (
               <Link
                 key={href}
@@ -163,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
         </div>
         {/* Mi perfil al pie también en el riel (F5). */}
-        <div className={`${styles.railGroup} ${styles.railPerfil}`}>
+        {!esCamarografo(yo) && <div className={`${styles.railGroup} ${styles.railPerfil}`}>
           <Link
             href="/perfil"
             className={`${styles.railButton} ${pathname.startsWith("/perfil") ? styles.railActive : ""}`}
@@ -177,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               alt={yo?.nombre || "Mi perfil"}
             />
           </Link>
-        </div>
+        </div>}
       </nav>
 
       {mobileOpen && <div className={styles.overlay} onClick={() => setMobileOpen(false)} />}

@@ -41,7 +41,7 @@ interface NavItemDef {
   soloRiel?: boolean;
 }
 
-export const navItems: NavItemDef[] = [
+const navItems: NavItemDef[] = [
   { id: "chat", title: "Chat del equipo", href: "/", icon: MessagesSquare },
   { id: "ria", title: "RIA", href: "/ria", icon: Sparkles },
   { id: "tareas", title: "Tareas", href: "/tareas", icon: CheckSquare },
@@ -51,6 +51,22 @@ export const navItems: NavItemDef[] = [
   { id: "clientes", title: "Clientes", href: "/clientes", icon: Contact },
   { id: "admin", title: "Gestión", href: "/admin", icon: Shield, adminOnly: true },
 ];
+
+export function esCamarografo(perfil: Perfil | null | undefined) {
+  return perfil?.es_admin === false && perfil.roles?.some(rol => rol.clave === "camarografo") === true;
+}
+
+export function itemsNavegacion(perfil: Perfil | null | undefined) {
+  if (!esCamarografo(perfil)) return navItems.filter(item => rutaVisible(item, perfil));
+  return [
+    { ...navItems[2], title: "Mis tareas" },
+    { ...navItems[0], title: "Chat" },
+    navItems[1],
+    { ...navItems[3], title: "Pagos" },
+    { id: "perfil", title: "Perfil", href: "/perfil", icon: User },
+    { id: "configuracion", title: "Configuración", href: "/configuracion", icon: Settings },
+  ];
+}
 
 export interface SidebarProps {
   open?: boolean;
@@ -172,7 +188,8 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
     window.location.replace("/login");
   };
 
-  const itemsVisibles = navItems.filter((item) => !item.soloRiel && rutaVisible(item, yo));
+  const camarografo = esCamarografo(yo);
+  const itemsVisibles = itemsNavegacion(yo).filter(item => !("soloRiel" in item && item.soloRiel));
 
   const novedades = recientes.filter((r) => r.novedad).length;
   const rolEtiqueta = yo?.es_admin
@@ -307,10 +324,10 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
         {menuPerfil && (
           <div className={styles.perfilMenu} role="menu" aria-label="Opciones de mi perfil">
             {[
-              { href: "/personalizacion", nombre: "Personalización", Icon: SlidersHorizontal },
+              ...(!camarografo ? [{ href: "/personalizacion", nombre: "Personalización", Icon: SlidersHorizontal },
               { href: "/perfil", nombre: "Perfil", Icon: User },
               { href: "/configuracion", nombre: "Configuración", Icon: Settings },
-              { href: "/ria?ayuda=1", nombre: "Ayuda", Icon: CircleHelp },
+              { href: "/ria?ayuda=1", nombre: "Ayuda", Icon: CircleHelp }] : []),
             ].map(({ href, nombre, Icon }, i) => (
               <div key={href} role="none">
                 {i === 3 && <hr role="separator" className={styles.perfilSeparador} />}

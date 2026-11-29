@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-func (s *SupabaseStore) TareasVencidas(ctx context.Context, fecha string) ([]*store.Tarea, error) {
-	q := url.Values{"select": {"*,tipos_trabajo(*,roles(*)),clientes(*)"}, "fecha_limite": {"lt." + fecha}, "estado": {"in.(pendiente,rechazada)"}, "order": {"id.asc"}}
+func (s *SupabaseStore) TareasVencidas(ctx context.Context, ahora time.Time) ([]*store.Tarea, error) {
+	q := url.Values{"select": {"*,tipos_trabajo(*,roles(*)),clientes(*)"}, "entrega_limite_en": {"lt." + ahora.UTC().Format(time.RFC3339Nano)}, "estado": {"in.(pendiente,rechazada)"}, "order": {"id.asc"}}
 	var rows []dbTarea
 	if err := s.client.REST(ctx, "GET", "tareas", q, nil, "", &rows); err != nil {
 		return nil, err

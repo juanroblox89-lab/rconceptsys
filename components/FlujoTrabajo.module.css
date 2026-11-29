@@ -273,3 +273,12 @@
 :global(html[data-rc-tema="glass"]) .buscarCliente {
   background: var(--rc-superficie-hundida);
 }
+
+.camposPlazo { display: grid; gap: var(--rc-esp-8); align-items: end; min-width: 0; }
+@media (min-width: 490px) { .camposPlazo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.publicaciones { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--rc-esp-6); min-width: 0; }
+.publicacion { display: flex; align-items: center; gap: var(--rc-esp-8); min-height: 40px; padding: var(--rc-esp-6) var(--rc-esp-10); border: 1px solid var(--rc-gris-100); border-radius: var(--rc-radio-md); color: var(--rc-texto); overflow-wrap: anywhere; }
+.publicacion > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rc-texto-secundario); }
+.publicacion > svg { margin-inline-start: auto; flex: none; }
+.filaAcciones { min-width: 0; }
+.filaAcciones button { min-height: 40px; }

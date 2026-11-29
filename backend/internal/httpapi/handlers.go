@@ -88,6 +88,9 @@ func (a *API) Routes() http.Handler {
 	// F2: Miembros aprobados (Trabajos, Tareas y Factura propia)
 	mux.HandleFunc("GET /api/trabajos", a.MiddlewareAuth(a.handleGetTrabajos, true, false))
 	mux.HandleFunc("GET /api/tareas", a.MiddlewareAuth(a.handleGetTareas, true, false))
+	mux.HandleFunc("PATCH /api/tareas/{id}/archivo", a.MiddlewareAuth(a.handleArchivarTarea, true, false))
+	mux.HandleFunc("PUT /api/tareas/{id}/publicaciones", a.MiddlewareAuth(a.handleGuardarPublicaciones, true, false))
+	mux.HandleFunc("DELETE /api/admin/clientes/{id}", a.MiddlewareAuth(a.handleAdminEliminarCliente, true, true))
 	mux.HandleFunc("GET /api/tareas/{id}/whatsapp", a.MiddlewareAuth(a.handleTareaWhatsApp, true, false))
 	mux.HandleFunc("POST /api/tareas/{id}/hecha", a.MiddlewareAuth(a.handlePostTareaHecha, true, false))
 	mux.HandleFunc("POST /api/tareas/{id}/revertir", a.MiddlewareAuth(a.handlePostTareaRevertir, true, false))
@@ -949,7 +952,8 @@ func (a *API) handleGetTareas(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filtro := store.FiltroTareas{
-		AsignadoA: &yo.ID,
+		AsignadoA:      &yo.ID,
+		SoloArchivadas: r.URL.Query().Get("archivadas") == "1", ArchivoPersonal: true,
 	}
 	estadoQuery := strings.TrimSpace(r.URL.Query().Get("estado"))
 	if estadoQuery != "" {
@@ -1030,6 +1034,7 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 		EntregaNombre *string                         `json:"entrega_nombre"`
 		EntregaTipo   *string                         `json:"entrega_tipo"`
 		EntregaDrive  *[]store.ReferenciaDriveTrabajo `json:"entrega_drive"`
+		Publicaciones *[]string                       `json:"publicaciones"`
 		TokenSelector string                          `json:"token_selector"`
 	}
 	// El cuerpo es opcional
@@ -1137,6 +1142,14 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var publicaciones []store.Publicacion
+	if body.Publicaciones != nil {
+		publicaciones, err = store.NormalizarPublicaciones(*body.Publicaciones)
+		if err != nil || !store.TipoVideo(tarea.Tipo) {
+			ResponderError(w, 400, "enlaces_invalidos", "Para trabajos de video puedes guardar hasta 10 enlaces http:// o https://.")
+			return
+		}
+	}
 	var elementos []store.ReferenciaDriveTrabajo
 	if metodo != "whatsapp" && body.EntregaDrive != nil {
 		elementos, err = a.validarEntregaDrive(r.Context(), tarea, *body.EntregaDrive, body.TokenSelector)
@@ -1159,6 +1172,7 @@ func (a *API) handlePostTareaHecha(w http.ResponseWriter, r *http.Request) {
 		EnlaceMedios:  enlacePtr,
 		EntregaNombre: entregaNombrePtr,
 		EntregaTipo:   entregaTipoPtr,
+		Publicaciones: publicaciones,
 		EntregaDrive:  elementos,
 	})
 	if err != nil {
@@ -1447,7 +1461,7 @@ func (a *API) handleAdminPatchTrabajo(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/admin/tareas?estado=&persona=
 func (a *API) handleAdminGetTareas(w http.ResponseWriter, r *http.Request) {
-	filtro := store.FiltroTareas{}
+	filtro := store.FiltroTareas{SoloArchivadas: r.URL.Query().Get("archivadas") == "1"}
 	estadoQuery := strings.TrimSpace(r.URL.Query().Get("estado"))
 	if estadoQuery != "" {
 		st := store.EstadoTarea(normalizarEstadoTarea(estadoQuery))
@@ -1498,6 +1512,7 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 		Descripcion      *string         `json:"descripcion"`
 		Guion            string          `json:"guion"`
 		FechaLimite      *string         `json:"fecha_limite"`
+		HoraLimite       *string         `json:"hora_limite"`
 		Forzar           bool            `json:"forzar"`
 		DriveCarpetaID   string          `json:"drive_carpeta_id"`
 		DriveCrear       string          `json:"drive_crear"`
@@ -1550,6 +1565,13 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 	if _, e := time.Parse("2006-01-02", *req.FechaLimite); e != nil {
 		ResponderError(w, 400, "fecha_invalida", "Selecciona una fecha de entrega válida.")
 		return
+	}
+	hora := store.HoraLimitePredeterminada
+	if req.HoraLimite != nil {
+		if hora, err = store.NormalizarHoraLimite(*req.HoraLimite); err != nil {
+			ResponderError(w, 400, "hora_invalida", "Selecciona una hora de entrega válida.")
+			return
+		}
 	}
 	var cliente *store.Cliente
 	if req.ClienteID != nil {
@@ -1645,6 +1667,7 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 		AsignadoA:        asignado.ID,
 		CreadoPor:        admin.ID,
 		FechaLimite:      req.FechaLimite,
+		HoraLimite:       hora,
 		DriveReferencias: referencias,
 	}
 
@@ -1669,6 +1692,10 @@ func (a *API) handleAdminPostTarea(w http.ResponseWriter, r *http.Request) {
 	}
 	creada, err := a.Store.CrearTarea(r.Context(), tarea)
 	if err != nil {
+		if errors.Is(err, store.ErrClienteEliminado) {
+			ResponderError(w, 409, "cliente_eliminado", "Este cliente fue eliminado; no se puede abrir un trabajo para su ficha anterior.")
+			return
+		}
 		ResponderError(w, http.StatusInternalServerError, "error_crear_tarea", "No se pudo crear la tarea.")
 		return
 	}
@@ -1810,6 +1837,10 @@ func (a *API) handleAdminPostTareaRechazar(w http.ResponseWriter, r *http.Reques
 
 	rechazada, err := a.Store.RechazarTareaConDetalle(r.Context(), id, admin.ID, motivo, driveAdjuntos)
 	if err != nil {
+		if errors.Is(err, store.ErrClienteEliminado) {
+			ResponderError(w, 409, "cliente_eliminado", "Este cliente fue eliminado; no se puede abrir un trabajo para su ficha anterior.")
+			return
+		}
 		if errors.Is(err, store.ErrConflict) {
 			ResponderError(w, http.StatusConflict, "estado_invalido", "La tarea ya cambió de estado y no se puede rechazar.")
 			return
@@ -2049,7 +2080,7 @@ func (a *API) handleAdminPatchCliente(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// F5: ficha del cliente (paquete, carpeta de Drive y notas)
-	for _, clave := range []string{"paquete", "drive_url", "notas", "foto_url"} {
+	for _, clave := range []string{"paquete", "drive_url", "notas", "foto_url", "descripcion"} {
 		if v, exists := campos[clave]; exists {
 			if v == nil {
 				continue
@@ -2072,7 +2103,7 @@ func (a *API) handleAdminPatchCliente(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			if clave == "notas" {
+			if clave == "notas" || clave == "descripcion" {
 				limite = 1000
 			}
 			if len([]rune(s)) > limite {
@@ -2083,9 +2114,35 @@ func (a *API) handleAdminPatchCliente(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if r, ok := campos["redes"]; ok {
+		lista, ok := r.([]any)
+		if !ok || len(lista) > 8 {
+			ResponderError(w, 400, "redes_invalidas", "Indica hasta ocho enlaces de redes.")
+			return
+		}
+		enlaces := []string{}
+		for _, v := range lista {
+			s, ok := v.(string)
+			if !ok {
+				ResponderError(w, 400, "redes_invalidas", "Revisa los enlaces de redes.")
+				return
+			}
+			enlaces = append(enlaces, s)
+		}
+		publicaciones, err := store.NormalizarPublicaciones(enlaces)
+		if err != nil {
+			ResponderError(w, 400, "redes_invalidas", "Revisa que los enlaces de redes comiencen por http:// o https://.")
+			return
+		}
+		enlaces = enlaces[:0]
+		for _, p := range publicaciones {
+			enlaces = append(enlaces, p.URL)
+		}
+		campos["redes"] = enlaces
+	}
 	for k := range campos {
 		switch k {
-		case "nombre", "activo", "paquete", "drive_url", "notas", "foto_url", "drive_referencia_id", "drive_referencias":
+		case "nombre", "activo", "paquete", "drive_url", "notas", "foto_url", "descripcion", "redes", "drive_referencia_id", "drive_referencias":
 		default:
 			ResponderError(w, 400, "campo_no_permitido", "Ese dato no se puede cambiar desde aquí.")
 			return

@@ -1,4 +1,48 @@
-# HARNESS-REPORTE · Guion opcional al asignar un trabajo
+# HARNESS-REPORTE
+
+## AJUSTES SAMUEL DIC
+
+**Base:** `desde-cero`, `6a378e36e6cfeec34c4e40bbffcfdc0764c142f1`. Cambios locales, sin commit, push, despliegue, secretos ni datos de producción. Se leyó el [brief](BRIEF-AJUSTES-SAMUEL-DIC.md) del repositorio.
+
+| Punto | Resultado y archivos principales |
+|---|---|
+| 1 · Hora límite | 18:00 `America/Bogota` como valor inicial para datos con fecha; los registros históricos que no tenían ningún día conservan «Sin fecha límite». Fecha y hora editables al asignar, editar y pedir de nuevo. Vencimiento por instante, no por cambio de día. Hora en tarjeta, Trabajos, bandeja y avisos; el aviso de vencimiento depende de la siguiente ejecución del cron. [Migración 031](supabase/migrations/031_plazo_entrega.sql), [formulario](components/FormularioAsignacion.tsx), [reapertura](components/PedirDeNuevoTrabajo.tsx), [formato](lib/fecha-entrega.ts), [cron](backend/internal/httpapi/notificaciones.go). |
+| 2 · Google Picker | Cliente primero, equipo segundo; si el ID viene vacío o es la raíz, abre el equipo y lo informa. Todas las vistas permiten ver y seleccionar carpetas. [Google documenta que `setEnableDrives` y `setParent` se reemplazan mutuamente](https://developers.google.com/workspace/drive/picker/reference/picker.docsview.setparent): las vistas ancladas solo usan `setParent`, y la vista «Unidades compartidas» usa `setEnableDrives(true)`. [Constructor de vistas](lib/google-picker.ts), [selector](components/PickerDriveCliente.tsx), [uso en trabajos](components/SelectorCarpetaTrabajo.tsx), [tests](lib/__tests__/picker-carpetas.test.ts). Validado con mock; falta probar con una unidad compartida real autorizada. |
+| 3 · RIA | Detecta nombres sin distinguir tildes ni mayúsculas. En privado usa nombre, negocio, notas, redes, tipos y hasta 15 trabajos visibles, con textos acotados. Sin cliente pregunta «¿Para qué cliente?» y ofrece nombres autorizados (hasta 15 y el resto en el directorio). Propone gancho, escenas, texto, duración y cierre; no inventa hechos. En grupo, por ser público para el equipo, solo recibe nombre y descripción común, sin notas, redes ni historial de tareas. [Contexto](backend/internal/httpapi/ria_clientes.go), [RIA privada](backend/internal/httpapi/ria.go), [RIA grupal](backend/internal/httpapi/ria_grupo.go), [pruebas en memoria](backend/internal/httpapi/ria_clientes_test.go). No se llamó al proveedor real de IA. |
+| 4 · Publicaciones | Hasta 10 URLs HTTP/HTTPS, sin duplicados y red detectada por dominio. Se guardan en la misma transacción al entregar y se pueden editar en el detalle entregado/aprobado por admin o entregador. Visibles también en la ficha del cliente. [Migración 032](supabase/migrations/032_clientes_publicaciones_archivo.sql), [controles](components/AccionesDiciembre.tsx), [API](backend/internal/httpapi/diciembre.go), [ficha](components/PaginaCliente.tsx). |
+| 5 · Eliminar cliente | Solo admin, confirmación por nombre exacto. Bloquea trabajos pendientes/devueltos; entregados, aprobados y cancelados se conservan como historial. Borrado suave con `eliminado_en`; oculto del directorio/selectores y sin modificar la carpeta de Drive. La DB evita carreras con el alta o reapertura de trabajos. [Ficha](components/PaginaCliente.tsx), [API](backend/internal/httpapi/diciembre.go), [migración 032](supabase/migrations/032_clientes_publicaciones_archivo.sql). |
+| 6 · Menú de cámara | Mis tareas, Chat, RIA, Pagos, Perfil y Configuración. Mismo orden en sidebar y riel, sección activa marcada y menú comprobado sin scroll a 375 px. «Pagos» se conserva porque enlaza a la factura, no a Cortes. [Sidebar](components/Sidebar.tsx), [riel](components/AppShell.tsx). |
+| 7 · Cortes | Se retiraron componentes y accesos de Gestión, factura, bandeja, preferencias y sugerencias de RIA. Se mantienen tablas/endpoints Go, restricciones históricas de pago, factura abierta, pagos del equipo e historial de facturas pagadas. [Gestión](app/(app)/admin/page.tsx), [factura](app/(app)/factura/page.tsx), [bandeja](components/CampanaNotificaciones.tsx), [rutas de RIA](lib/rutas-ria.ts), [QA actualizado](scripts/qa-f11.mjs). |
+| 8 · Reinicio | Se entregan [SQL manual](supabase/reinicio-diciembre.sql) y [script de Storage](scripts/reinicio-storage.mjs) por separado. **Ninguno se ejecutó, ni siquiera en modo seco.** Detalle operativo debajo. |
+| 9 · Archivo | Admin archiva entregados, aprobados y cancelados en Trabajos, detalle y bandeja. Cada asignado archiva entregados/aprobados solo en su propia lista; el archivo admin afecta listas admin, no la lista personal. Ambas vistas ofrecen «Archivados» y «Desarchivar». Las fichas de clientes, facturas e historial no pierden referencias. [Trabajos](app/(app)/trabajos/page.tsx), [listado](app/(app)/asignaciones/page.tsx), [Gestión](components/AdminTareas.tsx), [Mis tareas](components/MisTareas.tsx), [pruebas Go](backend/internal/httpapi/diciembre_test.go). |
+
+### Qué borra el reinicio, si se autoriza más adelante
+
+- El [SQL](supabase/reinicio-diciembre.sql) borra las 20 tablas de trabajo indicadas en el brief, con `DELETE` ordenado por las FK, en una transacción y con conteos de las tablas vaciadas y conservadas. Respeta la referencia restrictiva tareas → facturas y limpia adjuntos antes de tareas, incluido el bloqueo de retención de la migración 030. No reinicia secuencias. Conserva perfiles, roles, asignación de roles, apariencias, suscripciones y preferencias de avisos, configuración, conexión/estados OAuth de Drive, tipos de trabajo y clientes. No elimina objetos de Storage ni carpetas de Drive. No está en el [orden de migraciones](supabase/ORDEN.md).
+- El [script de Storage](scripts/reinicio-storage.mjs) solo afecta objetos de `chat` y `asignaciones-adjuntos`. Lista con paginación y recorre subcarpetas, en `--seco` por defecto. Para eliminar por lotes exige `--borrar`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y que `REINICIO_STORAGE_CONFIRMAR_HOST` coincida con el destino. No imprime claves, no elimina buckets, no borra filas ni toca avatares, fotos, fondos o Drive. Antes de cualquier operación real: respalda, verifica el destino, pausa escrituras/cron y revisa el inventario con Elías.
+
+### Verificaciones y evidencia
+
+| Comando | Salida |
+|---|---|
+| `npm run mapa` | OK. Validación de referencias; 130 endpoints y 31 tablas. [Salida](qa-samuel-mapa.log), [flujos](docs/arquitectura/flujos.json), [mapa generado](docs/arquitectura/mapa.html). |
+| `npm run typecheck` | OK. `tsc --noEmit` sin errores. [Salida](qa-samuel-typecheck.log). |
+| `npm run lint` | OK, sin errores ni avisos. [Salida](qa-samuel-lint.log). |
+| `npm test` | 42 aprobadas, 0 fallos, 0 omitidas. [Salida](qa-samuel-test.log). |
+| `cd backend && go vet ./... && go test -count=1 ./...` | OK; pruebas de `httpapi`, `store` y `supa` en verde. [Vet](qa-samuel-go-vet.log), [Go tests](qa-samuel-go-test.log). |
+| Build Next en copia aislada | OK, sin archivos de entorno y con backend de red deshabilitado. [Salida](qa-samuel-build.log). |
+| PostgreSQL embebido | Migraciones 031 y 032 ejecutadas dos veces sobre esquema sintético y sin servidor. Plazo histórico, reapertura, archivo separado, entrega, bloqueo y RLS en verde. [Script](scripts/qa-samuel-sql.mjs), [salida](qa-samuel-sql.log). |
+| QA visual | 60 [capturas](capturas-ajustes-samuel/INDICE.md) en Edge headless: 375×812 y 1280×800, claro, oscuro y Glass. Sin desborde horizontal ni errores JS. [Mediciones](capturas-ajustes-samuel/mediciones.json), [salida](qa-samuel-visual.log). Un Next oculto a la vez: PIDs `16716`, `4276` y `19188` cerrados; puerto `3377` libre. |
+
+### ESTADO PARA RETOMAR
+
+1. Elías puede revisar el diff y los archivos nuevos de `desde-cero`; no hay commit ni push.
+2. Validar 031/032 en un entorno autorizado con el esquema completo, PostgREST y una carpeta de unidad compartida real. Aplicar primero las migraciones en el orden indicado; luego desplegar backend y frontend juntos. Aquí solo se probó local y con dobles de servicios externos.
+3. Los scripts manuales de reinicio quedan separados del despliegue. Ejecutarlos es otra decisión: requiere respaldo, destino confirmado y autorización explícita. Los clientes se conservan en el reinicio.
+
+---
+
+## Reporte previo · Guion opcional al asignar un trabajo
 
 **Rama:** `desde-cero`. **Base:** `a95f506fc703af307be46760948a1cb6339b49ee`. Entrega local sin commit, push ni despliegue. Se leyó el [brief](BRIEF-GUION-OPCIONAL-ASIGNACION.md) en disco. No se tocaron otros briefs sin seguimiento, archivos de entorno, `Sensible\`, secretos ni datos reales. No se aplicó SQL.
 

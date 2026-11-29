@@ -21,17 +21,16 @@ import {
   AsignacionResumen,
   RecientesRespuesta,
   Pieza,
-  Corte,
   DriveEstado,
   PlanDrive,
   ResultadoMovimientoDrive,
   DriveArchivo,
   PushEstado,
   BandejaNotificaciones,
-  CortePropioDatos,
   PreferenciasNotificaciones,
   MetodoEntrega,
   TipoElementoEntrega,
+  Publicacion,
   WorkerPickerConfig,
 } from './types';
 
@@ -252,8 +251,9 @@ export const api = {
 
   // F5: Recientes y Asignaciones (admin)
   adminGetRecientes: () => fetchApi<RecientesRespuesta>('/api/admin/asignaciones/recientes'),
-  adminGetAsignaciones: (filtros?: { persona?: string; estado?: string; desde?: string; hasta?: string }) => {
+  adminGetAsignaciones: (filtros?: { persona?: string; estado?: string; desde?: string; hasta?: string; archivadas?: boolean }) => {
     const q = new URLSearchParams();
+    if (filtros?.archivadas) q.set('archivadas','1');
     if (filtros?.persona) q.set('persona', filtros.persona);
     if (filtros?.estado) q.set('estado', filtros.estado);
     if (filtros?.desde) q.set('desde', filtros.desde);
@@ -295,19 +295,6 @@ export const api = {
       body: JSON.stringify(campos),
     }),
 
-  // F5: cortes de pago
-  adminGetCortes: () => fetchApi<Corte[]>('/api/admin/cortes'),
-  adminPostCorte: (datos: { periodo?: 'quincena' | 'mes'; desde?: string; hasta?: string }) =>
-    fetchApi<Corte>('/api/admin/cortes', {
-      method: 'POST',
-      body: JSON.stringify(datos),
-    }),
-  adminGetCorte: (id: number) => fetchApi<Corte>(`/api/admin/cortes/${id}`),
-  adminPagarCorteLinea: (corteId: number, perfilId: string) =>
-    fetchApi<Corte>(`/api/admin/cortes/${corteId}/lineas/${perfilId}/pagar`, { method: 'POST' }),
-  urlCorteCSV: (id: number) => `/api/admin/cortes/${id}/csv`,
-  urlCortePDF: (id: number) => `/api/admin/cortes/${id}/pdf`,
-
   // F5: conector de Google Drive
   adminGetDrive: () => fetchApi<DriveEstado>('/api/admin/drive'),
   adminConectarDrive: () => fetchApi<{ url: string }>('/api/admin/drive/conectar', { method: 'POST' }),
@@ -328,7 +315,6 @@ export const api = {
       body: JSON.stringify(datos),
     }),
 
-  getCortePropio: (id: number) => fetchApi<CortePropioDatos>(`/api/cortes/${id}/mio`),
   getNotificaciones: () => fetchApi<BandejaNotificaciones>('/api/notificaciones'),
   leerNotificaciones: (id?: number) => fetchApi<{ mensaje: string }>(id ? `/api/notificaciones/${id}/leida` : '/api/notificaciones/leidas', { method: 'POST' }),
   getPreferenciasNotificaciones: () => fetchApi<PreferenciasNotificaciones>('/api/notificaciones/preferencias'),
@@ -392,8 +378,9 @@ export const api = {
     const qs = q.toString();
     return fetchApi<EstadisticasYoResponse>(`/api/yo/estadisticas${qs ? `?${qs}` : ''}`);
   },
-  getTareas: (estado?: string) => {
+  getTareas: (estado?: string, archivadas = false) => {
     const q = new URLSearchParams();
+    if (archivadas) q.set('archivadas','1');
     if (estado) q.set('estado', estado);
     return fetchApi<Tarea[]>(`/api/tareas?${q.toString()}`);
   },
@@ -410,6 +397,7 @@ export const api = {
       entrega_tipo?: TipoElementoEntrega;
       entrega_drive?: ReferenciaDriveTrabajo[];
       token_selector?: string;
+      publicaciones?: string[];
     },
   ) =>
     fetchApi<Tarea>(`/api/tareas/${id}/hecha`, {
@@ -476,10 +464,14 @@ export const api = {
       body: JSON.stringify(campos),
     }),
 
+  eliminarCliente: (id: number, nombre: string) => fetchApi<{ eliminado: boolean }>(`/api/admin/clientes/${id}`, { method: 'DELETE', body: JSON.stringify({ nombre }) }),
+  archivarTarea: (id: number, archivar: boolean) => fetchApi<{ archivado: boolean }>(`/api/tareas/${id}/archivo`, { method: 'PATCH', body: JSON.stringify({ archivar }) }),
+  guardarPublicaciones: (id: number, enlaces: string[]) => fetchApi<Publicacion[]>(`/api/tareas/${id}/publicaciones`, { method: 'PUT', body: JSON.stringify({ enlaces }) }),
   getDetalleTarea: (id: number) => fetchApi<Tarea>(`/api/tareas/${id}/detalle`),
   adminGetTarea: (id: number) => fetchApi<Tarea>(`/api/admin/tareas/${id}`),
-  adminGetTareas: (filtros?: { estado?: string; persona?: string }) => {
+  adminGetTareas: (filtros?: { estado?: string; persona?: string; archivadas?: boolean }) => {
     const q = new URLSearchParams();
+    if (filtros?.archivadas) q.set('archivadas','1');
     if (filtros?.estado) q.set('estado', filtros.estado);
     if (filtros?.persona) q.set('persona', filtros.persona);
     return fetchApi<AdminTareasRespuesta>(`/api/admin/tareas?${q.toString()}`);
@@ -493,6 +485,7 @@ export const api = {
     descripcion?: string;
     guion?: string;
     fecha_limite?: string;
+    hora_limite?: string;
     forzar?: boolean;
  drive_carpeta_id?: string;
  drive_crear?: string;
@@ -502,7 +495,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(tarea),
     }),
-  adminPatchTarea: (id: number, campos: Partial<{ tipo_id: number; asignado_a: string; descripcion: string; guion: string; fecha_limite: string; drive_carpeta_id: string; drive_crear: string; drive_referencias: ReferenciaDriveTrabajo[]; forzar: boolean }>) => fetchApi<Tarea>(`/api/admin/tareas/${id}`, { method: 'PATCH', body: JSON.stringify(campos) }),
+  adminPatchTarea: (id: number, campos: Partial<{ tipo_id: number; asignado_a: string; descripcion: string; guion: string; fecha_limite: string; hora_limite: string; drive_carpeta_id: string; drive_crear: string; drive_referencias: ReferenciaDriveTrabajo[]; forzar: boolean }>) => fetchApi<Tarea>(`/api/admin/tareas/${id}`, { method: 'PATCH', body: JSON.stringify(campos) }),
  adminClienteDrive: (id: number, datos: {crear?: boolean; carpeta_id?: string}) => fetchApi<Cliente>(`/api/admin/clientes/${id}/drive`, {method: 'POST',body:JSON.stringify(datos)}),
  adminAceptarTarea: (id: number, cantidad?: number) =>
     fetchApi<Tarea>(`/api/admin/tareas/${id}/aceptar`, {
@@ -517,8 +510,8 @@ export const api = {
         ...(driveAdjuntos && driveAdjuntos.length > 0 ? { drive_adjuntos: driveAdjuntos } : {}),
       }),
     }),
-  adminPedirDeNuevoTarea: (id: number, motivo?: string) =>
-    fetchApi<Tarea>(`/api/admin/tareas/${id}/pedir-de-nuevo`, { method: 'POST', body: JSON.stringify({ motivo }) }),
+  adminPedirDeNuevoTarea: (id: number, motivo?: string, fecha_limite?: string, hora_limite?: string) =>
+    fetchApi<Tarea>(`/api/admin/tareas/${id}/pedir-de-nuevo`, { method: 'POST', body: JSON.stringify({ motivo, fecha_limite, hora_limite }) }),
   adminCancelarTarea: (id: number) =>
     fetchApi<Tarea>(`/api/admin/tareas/${id}/cancelar`, { method: 'POST' }),
 

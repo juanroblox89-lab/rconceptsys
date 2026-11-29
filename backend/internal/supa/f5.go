@@ -647,6 +647,10 @@ func (s *SupabaseStore) adjuntosPorMensajes(ctx context.Context, mensajes []*sto
 
 func (s *SupabaseStore) ListarAsignaciones(ctx context.Context, filtro store.FiltroAsignaciones) ([]*store.AsignacionResumen, error) {
 	q := url.Values{}
+	q.Set("archivado_en", "is.null")
+	if filtro.SoloArchivadas {
+		q.Set("archivado_en", "not.is.null")
+	}
 	q.Set("select", "*,tipos_trabajo(*,roles(*)),clientes(*),piezas(id,nombre,etapa),asignado:perfiles!tareas_asignado_a_fkey(*),creador:perfiles!tareas_creado_por_fkey(*)")
 	if filtro.PersonaID != nil {
 		q.Set("asignado_a", "eq."+*filtro.PersonaID)

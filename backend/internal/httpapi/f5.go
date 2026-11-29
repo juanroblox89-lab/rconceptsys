@@ -325,7 +325,7 @@ func (a *API) handleGetChatAdjuntoArchivo(w http.ResponseWriter, r *http.Request
 // GET /api/admin/asignaciones?persona=&estado=&desde=&hasta=&limite=
 func (a *API) handleAdminGetAsignaciones(w http.ResponseWriter, r *http.Request) {
 	yo := a.usuarioActual(r)
-	filtro := store.FiltroAsignaciones{VistasDe: yo.ID}
+	filtro := store.FiltroAsignaciones{VistasDe: yo.ID, SoloArchivadas: r.URL.Query().Get("archivadas") == "1"}
 	if p := strings.TrimSpace(r.URL.Query().Get("persona")); p != "" {
 		filtro.PersonaID = &p
 	}

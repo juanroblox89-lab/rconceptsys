@@ -8,6 +8,7 @@ import {
   cargarGooglePicker,
   observarErroresPicker,
   traducirErrorGooglePicker,
+  vistasCarpetasDrive,
   type DialogoPicker,
 } from "@/lib/google-picker";
 import { enlaceReferenciaDrive, nombreReferenciaVisible } from "@/lib/referencias-trabajo";
@@ -69,7 +70,7 @@ export interface OpcionesSelectorDrive {
   maxItems?: number;
   dialogoRef?: MutableRefObject<DialogoPicker | null>;
   vigenteRef?: MutableRefObject<boolean>;
-  onAbrir?: (token: TokenPickerDrive) => void;
+  onAbrir?: (token: TokenPickerDrive, aviso: string) => void;
   onSeleccion: (
     elementos: ElementoDriveSeleccionado[],
     token: TokenPickerDrive,
@@ -99,35 +100,9 @@ export async function abrirSelectorGoogleDrive(opts: OpcionesSelectorDrive): Pro
     opts.dialogoRef.current = null;
   }
 
-  const vistaInicial = new picker.DocsView()
-    .setIncludeFolders(true)
-    .setSelectFolderEnabled(true)
-    .setParent(conf.carpeta_id);
-  vistaInicial.setEnableDrives?.(true);
-  vistaInicial.setLabel?.(
-    opts.clienteId && conf.raiz_id && conf.carpeta_id !== conf.raiz_id
-      ? "Carpeta del cliente"
-      : "Carpeta del equipo",
-  );
-
-  let builder = new picker.PickerBuilder().addView(vistaInicial);
-
-  if (conf.raiz_id && conf.raiz_id !== conf.carpeta_id) {
-    const vistaRaiz = new picker.DocsView()
-      .setIncludeFolders(true)
-      .setSelectFolderEnabled(true)
-      .setParent(conf.raiz_id);
-    vistaRaiz.setEnableDrives?.(true);
-    vistaRaiz.setLabel?.("Carpeta del equipo");
-    builder = builder.addView(vistaRaiz);
-  }
-
-  const vistaTodo = new picker.DocsView(picker.ViewId?.DOCS)
-    .setIncludeFolders(true)
-    .setSelectFolderEnabled(true);
-  vistaTodo.setEnableDrives?.(true);
-  vistaTodo.setLabel?.("Todo Drive del equipo");
-  builder = builder.addView(vistaTodo);
+  const { vistas, aviso } = vistasCarpetasDrive(picker, conf.carpeta_id, conf.raiz_id, Boolean(opts.clienteId));
+  let builder = new picker.PickerBuilder();
+  for (const vista of vistas) builder = builder.addView(vista);
 
   if (picker.Feature?.SUPPORT_DRIVES) {
     builder = builder.enableFeature(picker.Feature.SUPPORT_DRIVES);
@@ -220,7 +195,7 @@ export async function abrirSelectorGoogleDrive(opts: OpcionesSelectorDrive): Pro
       opts.dialogoRef.current = dialogo;
     }
     dialogo.setVisible(true);
-    opts.onAbrir?.(conf);
+    opts.onAbrir?.(conf, aviso);
     return { conf, dialogo };
   } catch (e) {
     cerrarYLimpiar();
@@ -247,6 +222,7 @@ export function PickerDriveCliente({ clienteId, valor, onChange, disabled }: {
   const [estado, setEstado] = useState<"preparando" | "listo" | "abriendo" | "sin_drive" | "sin_organizar">("preparando");
   const [avisoCuenta, setAvisoCuenta] = useState(false);
   const [cuentaEquipo, setCuentaEquipo] = useState<string | undefined>();
+  const [avisoCarpeta, setAvisoCarpeta] = useState("");
   const [error, setError] = useState("");
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const dialogo = useRef<DialogoPicker | null>(null);
@@ -271,7 +247,7 @@ export function PickerDriveCliente({ clienteId, valor, onChange, disabled }: {
   }, []);
 
   async function abrir() {
-    setError(""); setEstado("abriendo");
+    setError(""); setAvisoCarpeta(""); setEstado("abriendo");
     try {
       await abrirSelectorGoogleDrive({
         clienteId,
@@ -279,7 +255,7 @@ export function PickerDriveCliente({ clienteId, valor, onChange, disabled }: {
         maxItems: Math.max(1, MAX_REFERENCIAS - actual.current.length),
         dialogoRef: dialogo,
         vigenteRef: vigente,
-        onAbrir: () => setEstado("listo"),
+        onAbrir: (_, aviso) => { setAvisoCarpeta(aviso); setEstado("listo"); },
         onCancelar: () => setEstado("listo"),
         onError: (msg) => {
           if (!vigente.current) return;
@@ -363,6 +339,7 @@ export function PickerDriveCliente({ clienteId, valor, onChange, disabled }: {
     {estado === "sin_drive" && <p className={styles.ayuda} role="status">Conecta el Drive del equipo en Gestión → Equipo</p>}
     {estado === "sin_organizar" && <p className={styles.ayuda} role="status">Organiza el Drive del equipo en Gestión → Equipo</p>}
     {lleno && <p className={styles.ayuda}>Máximo: {MAX_REFERENCIAS} referencias.</p>}
+    {avisoCarpeta && <p className={styles.ayuda} role="status">{avisoCarpeta}</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </div>;
 }

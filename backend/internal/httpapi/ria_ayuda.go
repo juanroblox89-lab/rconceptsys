@@ -16,11 +16,11 @@ func respuestaAyudaRIA(pregunta string, admin bool) string {
 			return "En /tareas puedes **revisar entregas** pendientes y aprobarlas o devolverlas. Para entregar un trabajo que tienes asignado, abre la vista de tus tareas y pulsa **Entregar** en su tarjeta."
 		}
 		return "1. En /tareas, abre el trabajo asignado.\n2. Pulsa **Entregar** y añade la nota o el enlace correspondiente.\n3. Si el trabajo se cobra por minuto, indica los minutos reales antes de enviarlo a revisión."
-	case "dónde veo mi corte", "cómo veo los cortes del equipo":
+	case "dónde veo mi corte", "cómo veo los cortes del equipo", "dónde veo mi factura", "dónde veo mis pagos":
 		if admin {
-			return "Abre /admin y selecciona **Cortes**. Cada corte muestra el total y el detalle por persona."
+			return "Abre /admin y selecciona **Facturas** para consultar los pagos del equipo."
 		}
-		return "Abre /factura. En **Mi corte** verás el rango, tu monto y el estado de pago. También puedes llegar desde el aviso de la campana."
+		return "Abre /factura para ver tu factura abierta y el historial de facturas pagadas."
 	case "cómo cambio el tema":
 		return "1. Abre /personalizacion y elige **Claro**, **Oscuro** o **Sistema**.\n2. En **Tema**, elige RConcept o Glass y revisa la vista previa.\n3. Pulsa **Guardar apariencia** para conservar tus cambios."
 	case "cómo adjunto archivos":

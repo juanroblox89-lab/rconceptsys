@@ -78,11 +78,12 @@ type AsignacionResumen struct {
 
 // FiltroAsignaciones filtra la página de Asignaciones.
 type FiltroAsignaciones struct {
-	PersonaID *string
-	Estado    *EstadoTarea
-	Desde     *time.Time
-	Hasta     *time.Time
-	Limite    int
+	SoloArchivadas bool
+	PersonaID      *string
+	Estado         *EstadoTarea
+	Desde          *time.Time
+	Hasta          *time.Time
+	Limite         int
 	// VistasDe es el admin que mira la lista; se usa para marcar "novedad".
 	VistasDe string
 }
