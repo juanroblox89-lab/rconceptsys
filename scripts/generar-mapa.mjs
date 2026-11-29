@@ -412,7 +412,7 @@ function obtenerModulos() {
     {
       id: 'ria',
       nombre: 'RIA (9router + respaldo NVIDIA)',
-      descripcion: 'Asistente IA: principal vía 9router (ag/claude-sonnet-5-5-low), respaldo directo a NVIDIA (nemotron-3.5-super-vl-120b-a12b) con round-robin de claves; streaming SSE; tope diario; chat equipo (@RIA) y privado (/ria)',
+      descripcion: 'Asistente IA: principal vía 9router (Particle 1, esfuerzo bajo), respaldo directo a NVIDIA (nemotron-3.5-super-vl-120b-a12b) con round-robin de claves; streaming SSE; tope diario; chat equipo (@RIA) y privado (/ria)',
       archivos_clave: [
         'backend/internal/httpapi/ria.go',
         'backend/internal/httpapi/ria_modelo.go',
