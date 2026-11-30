@@ -150,7 +150,9 @@ func (a *API) buscarClienteRIA(ctx context.Context, nombre string, activos bool)
 }
 
 func (a *API) buscarAsignadoRIA(ctx context.Context, p *store.Perfil, nombre string, soloPropia bool) (*store.Perfil, error) {
-	if claveBusquedaRIA(nombre) == "yo" || (soloPropia && claveBusquedaRIA(nombre) == claveBusquedaRIA(p.Nombre)) {
+	clave := claveBusquedaRIA(nombre)
+	propia := map[string]bool{"yo": true, "mi": true, "me": true, "parami": true, "ami": true, "conmigo": true}
+	if propia[clave] || clave == claveBusquedaRIA(p.Nombre) {
 		return p, nil
 	}
 	if soloPropia {
