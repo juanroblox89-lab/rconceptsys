@@ -396,8 +396,8 @@ export const api = {
     if (estado) q.set('estado', estado);
     return fetchApi<Tarea[]>(`/api/tareas?${q.toString()}`);
   },
-  getTareaWhatsApp: (id: number, para?: 'asignacion') =>
-    fetchApi<{ url: string; disponible?: boolean; nombre?: string }>(`/api/tareas/${id}/whatsapp${para ? '?para=asignacion' : ''}`, { cache: 'no-store' }),
+  getTareaWhatsApp: (id: number, para?: 'asignacion' | 'revision') =>
+    fetchApi<{ url: string; disponible?: boolean; nombre?: string }>(`/api/tareas/${id}/whatsapp${para ? `?para=${para}` : ''}`, { cache: 'no-store' }),
   postTareaHecha: (
     id: number,
     nota?: string,

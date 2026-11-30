@@ -1,5 +1,5 @@
 {
-  "generado_en": "2026-11-29T19:25:45.820Z",
+  "generado_en": "2026-11-30T00:39:58.084Z",
   "version": "1.0",
   "modulos": [
     {
@@ -3291,5 +3291,5 @@
       "docs/ria/configuracion-nvidia.md"
     ]
   },
-  "commit_hash": "cec5a420eb25dd9bfa0f635c8f729904b08c596c"
+  "commit_hash": "ecc758f923b294d7d05ddd104c499eb79e9a59d8"
 }

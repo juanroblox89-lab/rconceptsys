@@ -14,6 +14,7 @@ import {
   Pencil,
   Trash2,
   ArrowLeft,
+  MessageCircle,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { IconoWhatsApp } from "@/components/ui/IconoWhatsApp";
@@ -1209,7 +1210,7 @@ function TarjetaTarea({
                     )}
                     <span>{el.nombre}</span>
                   </span>
-                  <EnlaceDrive enlace={el.url} />
+                  <EnlaceDrive enlace={el.url} etiqueta={etiquetaEntrega(el)} />
                 </li>
               ))}
             </ul>
@@ -1230,7 +1231,7 @@ function TarjetaTarea({
                   )}
                   <span>{el.nombre}</span>
                 </span>
-                <EnlaceDrive enlace={el.url} />
+                <EnlaceDrive enlace={el.url} etiqueta={etiquetaEntrega(el)} />
               </li>
             ))}
           </ul>
@@ -1248,6 +1249,7 @@ function TarjetaTarea({
             <FolderOpen size={16} aria-hidden="true" /> Carpeta de entrega
           </EnlaceExterno>
         )}
+        {t.estado === "hecha" && <AvisarListoRevision tareaId={t.id} />}
         {t.estado === "hecha" && (
           <Boton
             variante="secundario"
@@ -1272,5 +1274,50 @@ function TarjetaTarea({
         )}
       </div>
     </article>
+  );
+}
+
+/** "Ver video" si lo entregado es un archivo de video; si no, "Abrir en Drive". */
+function etiquetaEntrega(el: { tipo?: string | null; nombre?: string | null }): string {
+  return el.tipo !== "carpeta" && /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(el.nombre ?? "") ? "Ver video" : "Abrir en Drive";
+}
+
+/** Abre WhatsApp con quien asignó el trabajo y el aviso "Ya entregué … está listo para revisión". */
+function AvisarListoRevision({ tareaId }: { tareaId: number }) {
+  const [estado, setEstado] = useState<"listo" | "cargando" | "sin_contacto">("listo");
+  const avisar = async () => {
+    // Se abre la pestaña dentro del clic para que el navegador no la bloquee.
+    const ventana = window.open("", "_blank");
+    setEstado("cargando");
+    try {
+      const res = await api.getTareaWhatsApp(tareaId, "revision");
+      if (res?.url) {
+        if (ventana) {
+          ventana.opener = null;
+          ventana.location.href = res.url;
+        } else {
+          window.location.href = res.url;
+        }
+        setEstado("listo");
+        return;
+      }
+      ventana?.close();
+      setEstado("sin_contacto");
+    } catch {
+      ventana?.close();
+      setEstado("sin_contacto");
+    }
+  };
+  return (
+    <Boton
+      variante="secundario"
+      tamano="sm"
+      cargando={estado === "cargando"}
+      onClick={avisar}
+      title={estado === "sin_contacto" ? "No encontramos el WhatsApp de quien te asignó este trabajo." : undefined}
+    >
+      <MessageCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+      {estado === "sin_contacto" ? "Sin WhatsApp" : "Avisar que está listo"}
+    </Boton>
   );
 }
