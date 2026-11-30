@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 
@@ -79,6 +81,8 @@ func (a *API) handleTareaWhatsApp(w http.ResponseWriter, r *http.Request) {
 		if t.Guion != "" {
 			mensaje += " Incluye guion."
 		}
+		// El enlace lleva a la tarea en la app; los detalles siguen detrás del inicio de sesión.
+		mensaje += "\n" + urlPublicaApp() + fmt.Sprintf("/tareas?tarea=%d#tarea-%d", t.ID, t.ID)
 		enlace += "?" + (url.Values{"text": {mensaje}}).Encode()
 	}
 	if avisoRevision && enlace != "" {
@@ -106,4 +110,12 @@ func mensajeRevision(t *store.Tarea) string {
 		return "Ya entregué " + que + cliente + ", está listo para revisión."
 	}
 	return "Ya entregué " + que + " «" + titulo + "»" + cliente + ", está listo para revisión."
+}
+
+// urlPublicaApp es la dirección de la app para enlaces que salen por WhatsApp.
+func urlPublicaApp() string {
+	if u := strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL_PUBLICA")), "/"); strings.HasPrefix(u, "https://") {
+		return u
+	}
+	return "https://rconceptsys-nuevo.vercel.app"
 }
