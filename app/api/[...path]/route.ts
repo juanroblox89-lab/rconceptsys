@@ -39,7 +39,8 @@ async function reenviar(req: NextRequest, ctx: { params: Promise<{ path: string[
   const { path } = await ctx.params;
   const esMedioApariencia = path.length === 4 && path[0] === "yo" && path[1] === "apariencia" && path[2] === "fondo";
   const esMedioChat = path.length === 4 && path[0] === "chat" && path[1] === "adjuntos" && path[3] === "archivo";
-  if (!METODOS.has(req.method) || (req.method === "HEAD" && !esMedioApariencia && !esMedioChat)) return error(405, "metodo_no_permitido", "Esa acción no está permitida.");
+  const esMedioRIA = path.length === 4 && path[0] === "ria" && path[1] === "adjuntos" && path[3] === "archivo";
+  if (!METODOS.has(req.method) || (req.method === "HEAD" && !esMedioApariencia && !esMedioChat && !esMedioRIA)) return error(405, "metodo_no_permitido", "Esa acción no está permitida.");
   const esParteAdjunto = req.method === "PUT" && path.length === 7 && path[0] === "admin" && path[1] === "tareas" && path[3] === "adjuntos" && path[5] === "partes";
   if (path.length === 0 || (!esParteAdjunto && path.length > 6) || !path.every((s) => SEGMENTO.test(s) && s !== "." && s !== "..")) {
     return error(404, "no_encontrado", "No encontramos lo que buscas.");
@@ -110,7 +111,7 @@ async function reenviar(req: NextRequest, ctx: { params: Promise<{ path: string[
     const salida = sinCache();
     const tipo = res.headers.get("content-type");
     if (tipo !== null) salida.set("Content-Type", tipo);
-    if (esMedioApariencia || esMedioChat) {
+    if (esMedioApariencia || esMedioChat || esMedioRIA) {
       for (const nombre of ["accept-ranges", "content-range", "content-length", "content-disposition", "x-content-type-options"]) {
         const v = res.headers.get(nombre);
         if (v !== null) salida.set(nombre, v);

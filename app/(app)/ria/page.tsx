@@ -5,13 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { usePerfilActual } from "@/components/AppShell";
 import { ProgresoHerramientaRIA, TarjetaAccionRIA } from "@/components/RIAAccion";
 import { RespuestaRIA } from "@/components/RespuestaRIA";
-import { ArrowRight, ArrowUp, Mic, Square } from "lucide-react";
+import { ArrowRight, ArrowUp, FileText, Mic, Square, X } from "lucide-react";
 import { MarcaRIA } from "@/components/MarcaRIA";
 import { useAviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/Boton";
 import { useCambiosSinGuardar } from "@/components/CambiosSinGuardar";
 import { Esqueleto } from "@/components/ui/Esqueleto";
 import { Modal } from "@/components/ui/Modal";
+import { AdjuntoVista, fmtPeso } from "@/components/chat/AdjuntoVista";
+import { MenuAdjuntos, type ArchivoNuevo } from "@/components/chat/MenuAdjuntos";
 import {
   AccionesMensaje,
   BarraDeshacer,
@@ -21,10 +23,36 @@ import {
 } from "@/components/chat/AccionesMensaje";
 
 import { api } from "@/lib/api";
-import { decidirAccionRIA, esComposicionIME, listarAccionesRIA, preguntasAyudaRIA, transmitirRIA, type AccionRIA, type MensajeRIA } from "@/lib/ria";
-import type { Perfil } from "@/lib/types";
+import { procesarLote } from "@/lib/lotes-subida";
+import {
+  MAX_ADJUNTOS_RIA,
+  decidirAccionRIA,
+  esComposicionIME,
+  esImagenRIA,
+  listarAccionesRIA,
+  normalizarArchivoRIA,
+  preguntasAyudaRIA,
+  transmitirRIA,
+  validarArchivoRIA,
+  type AccionRIA,
+  type MensajeRIA,
+} from "@/lib/ria";
+import type { ChatAdjunto, Perfil } from "@/lib/types";
 import { useDictadoRIA } from "@/lib/use-dictado-ria";
+import adjuntosStyles from "@/components/chat/adjuntos.module.css";
 import styles from "./ria.module.css";
+
+interface PendienteRIA {
+  id: string;
+  nombre: string;
+  tamano: number;
+  esImagen: boolean;
+  previewUrl?: string;
+  estado: "subiendo" | "listo" | "error";
+  adjunto?: ChatAdjunto;
+  avance?: number;
+  error?: string;
+}
 
 function sugerenciaPara(perfil: Perfil | null) {
   if (perfil?.es_admin) return "¿Qué entregas faltan por revisar esta semana?";
@@ -50,10 +78,15 @@ function ConversacionRIA() {
   const [listo, setListo] = useState(false);
   const [intento, setIntento] = useState(0);
   const [texto, setTexto] = useState("");
-  const [pregunta, setPregunta] = useState("");
+  const [envioEnCurso, setEnvioEnCurso] = useState<{ texto: string; adjuntos: ChatAdjunto[] } | null>(null);
   const [respuesta, setRespuesta] = useState("");
   const [error, setError] = useState("");
   const [herramienta, setHerramienta] = useState("");
+  const [pendientes, setPendientes] = useState<PendienteRIA[]>([]);
+  const [errorAdjunto, setErrorAdjunto] = useState<string | null>(null);
+  const [arrastrando, setArrastrando] = useState(false);
+  const arrastreContador = useRef(0);
+  const pendientesRef = useRef<PendienteRIA[]>([]);
   const [acciones, setAcciones] = useState<AccionRIA[]>([]);
   const [erroresAccion, setErroresAccion] = useState<Record<string, string>>({});
   const [ocupadas, setOcupadas] = useState<string[]>([]);
@@ -103,40 +136,148 @@ function ConversacionRIA() {
   const saltarA = useRef("");
   const entrada = useRef<HTMLTextAreaElement>(null);
   const dictado = useDictadoRIA(frase => setTexto(t => `${t.trimEnd()}${t.trim() ? " " : ""}${frase}`.slice(0, 2000)));
-  const enviando = Boolean(pregunta);
+  const enviando = Boolean(envioEnCurso);
+  const subiendoAdjunto = pendientes.some(p => p.estado === "subiendo");
+  const hayListos = pendientes.some(p => p.estado === "listo" && Boolean(p.adjunto));
   const microActivo = dictado.estado !== "listo";
   useCambiosSinGuardar(
-    editandoId !== null || (texto.trim() !== "" && !texto.trim().startsWith("/")),
+    editandoId !== null || pendientes.length > 0 || (texto.trim() !== "" && !texto.trim().startsWith("/")),
   );
+
+  useEffect(() => {
+    pendientesRef.current = pendientes;
+  }, [pendientes]);
 
   useEffect(() => {
     return () => {
       if (deshacerTimerRef.current) clearTimeout(deshacerTimerRef.current);
+      for (const p of pendientesRef.current) {
+        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      }
     };
   }, []);
 
-  const enviar = useCallback(async (valor: string) => {
+  const subirAdjunto = useCallback(async (clave: string, tarea: Promise<ChatAdjunto>) => {
+    try {
+      const adjunto = await tarea;
+      setPendientes(prev =>
+        prev.map(p => (p.id === clave ? { ...p, estado: "listo", adjunto, avance: 100 } : p)),
+      );
+    } catch (err) {
+      const mensaje = err instanceof Error ? err.message : "No se pudo subir el archivo.";
+      setErrorAdjunto(mensaje);
+      setPendientes(prev => prev.map(p => (p.id === clave ? { ...p, estado: "error", error: mensaje } : p)));
+    }
+  }, []);
+
+  const agregarArchivos = useCallback((archivos: ArchivoNuevo[]) => {
+    if (!archivos.length) return;
+    setErrorAdjunto(null);
+    const errores: string[] = [];
+    const validos: File[] = [];
+    for (let i = 0; i < archivos.length; i++) {
+      const normalizado = normalizarArchivoRIA(archivos[i].archivo, i + 1);
+      const err = validarArchivoRIA(normalizado);
+      if (err) {
+        errores.push(err);
+        continue;
+      }
+      validos.push(normalizado);
+    }
+    const disponibles = Math.max(0, MAX_ADJUNTOS_RIA - pendientesRef.current.length);
+    if (validos.length > disponibles) {
+      errores.push(`Puedes adjuntar máximo ${MAX_ADJUNTOS_RIA} archivos por mensaje.`);
+    }
+    const lote = validos.slice(0, disponibles).map(archivo => {
+      const esImg = esImagenRIA(archivo);
+      return {
+        id: crypto.randomUUID(),
+        archivo,
+        nombre: archivo.name,
+        tamano: archivo.size,
+        esImagen: esImg,
+        previewUrl: esImg ? URL.createObjectURL(archivo) : undefined,
+      };
+    });
+    if (errores.length) setErrorAdjunto(errores.join(" "));
+    if (!lote.length) return;
+
+    setPendientes(prev => [
+      ...prev,
+      ...lote.map(({ id, nombre, tamano, esImagen, previewUrl }) => ({
+        id,
+        nombre,
+        tamano,
+        esImagen,
+        previewUrl,
+        estado: "subiendo" as const,
+        avance: 0,
+      })),
+    ]);
+
+    void procesarLote(lote, ({ id, archivo }) =>
+      subirAdjunto(
+        id,
+        api.postRIAAdjunto(archivo, avance => {
+          setPendientes(prev => prev.map(p => (p.id === id ? { ...p, avance } : p)));
+        }),
+      ),
+    );
+  }, [subirAdjunto]);
+
+  const quitarPendiente = useCallback((id: string) => {
+    setPendientes(prev => {
+      const objetivo = prev.find(p => p.id === id);
+      if (objetivo?.previewUrl) URL.revokeObjectURL(objetivo.previewUrl);
+      return prev.filter(p => p.id !== id);
+    });
+  }, []);
+
+  const enviar = useCallback(async (valor: string, pendientesEnvio: PendienteRIA[]) => {
     const q = valor.trim();
-    if (!q || control.current) return;
+    const listos = pendientesEnvio.filter(p => p.estado === "listo" && p.adjunto).map(p => p.adjunto as ChatAdjunto);
+    if ((!q && listos.length === 0) || control.current) return;
     const c = new AbortController();
     control.current = c;
     saltarA.current = "";
     seguir.current = true;
-    setPregunta(q); setRespuesta(""); setError(""); setTexto(""); setHerramienta("");
+    setEnvioEnCurso({ texto: q, adjuntos: listos });
+    setRespuesta(""); setError(""); setTexto(""); setHerramienta(""); setErrorAdjunto(null);
+    setPendientes([]);
     try {
-      const r = await transmitirRIA<MensajeRIA>({ pregunta: q }, s => setRespuesta(t => t + s), c.signal, { herramienta: setHerramienta, pendiente: mostrarAccion });
+      const r = await transmitirRIA<MensajeRIA>(
+        { pregunta: q, ...(listos.length > 0 ? { adjuntos: listos.map(a => a.id) } : {}) },
+        s => setRespuesta(t => t + s),
+        c.signal,
+        { herramienta: setHerramienta, pendiente: mostrarAccion },
+      );
       if (!c.signal.aborted) {
-        setHistorial(h => [...h, { id: r.pregunta_id ?? -r.id, rol: "user", cuerpo: q, creado_en: r.creado_en }, r]);
+        for (const p of pendientesEnvio) {
+          if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+        }
+        const adjuntosPersistidos = r.adjuntos_pregunta?.length ? r.adjuntos_pregunta : listos;
+        setHistorial(h => [
+          ...h,
+          {
+            id: r.pregunta_id ?? -r.id,
+            rol: "user",
+            cuerpo: q,
+            ...(adjuntosPersistidos.length > 0 ? { adjuntos: adjuntosPersistidos } : {}),
+            creado_en: r.creado_en,
+          },
+          r,
+        ]);
       }
     } catch (e) {
       if (!c.signal.aborted) {
         setTexto(t => t.trim() ? t : q);
+        setPendientes(prev => prev.length > 0 ? prev : pendientesEnvio);
         setError(e instanceof Error ? e.message : "RIA no está disponible ahora.");
       }
     } finally {
       if (control.current === c) {
         control.current = null;
-        if (!c.signal.aborted) { setPregunta(""); setRespuesta(""); setHerramienta(""); }
+        if (!c.signal.aborted) { setEnvioEnCurso(null); setRespuesta(""); setHerramienta(""); }
       }
     }
   }, [mostrarAccion]);
@@ -191,15 +332,25 @@ function ConversacionRIA() {
       }
     }
     if (seguir.current) scroll.scrollTop = scroll.scrollHeight;
-  }, [historial, pregunta, respuesta, error, listo, idMensaje, modoAyuda, acciones, herramienta]);
+  }, [historial, envioEnCurso, respuesta, error, listo, idMensaje, modoAyuda, acciones, herramienta, pendientes.length]);
 
-  function publicar(valor: string) {
+  function publicar(valor: string, conAdjuntos = false) {
     if (!listo || microActivo || control.current) return;
+    if (conAdjuntos && subiendoAdjunto) {
+      setErrorAdjunto("Espera a que terminen de subir los archivos.");
+      return;
+    }
     const limpio = valor.trim();
-    if (!limpio) return;
+    const listos = conAdjuntos ? pendientes.filter(p => p.estado === "listo" && Boolean(p.adjunto)) : [];
+    if (!limpio && listos.length === 0) {
+      if (conAdjuntos && pendientes.some(p => p.estado === "error")) {
+        setErrorAdjunto("Quita el archivo con error o vuelve a adjuntarlo antes de enviar.");
+      }
+      return;
+    }
     dictado.limpiarErrorVoz();
     if (modoAyuda) router.replace("/ria", { scroll: false });
-    void enviar(limpio);
+    void enviar(limpio, listos);
   }
 
   const copiarMensaje = async (cuerpoMsg: string) => {
@@ -276,17 +427,75 @@ function ConversacionRIA() {
     }
   };
 
+  const manejarPegado = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!listo || enviando) return;
+    const archivosPegados: File[] = [];
+    for (const item of Array.from(e.clipboardData?.items ?? [])) {
+      if (item.kind === "file") {
+        const f = item.getAsFile();
+        if (f) archivosPegados.push(f);
+      }
+    }
+    if (archivosPegados.length === 0 && e.clipboardData?.files?.length) {
+      archivosPegados.push(...Array.from(e.clipboardData.files));
+    }
+    if (archivosPegados.length === 0) return;
+    if (!e.clipboardData.getData("text/plain")) {
+      e.preventDefault();
+    }
+    agregarArchivos(archivosPegados.map(archivo => ({ archivo })));
+  };
+
   const sugerencia = sugerenciaPara(perfil);
   const primerNombre = perfil?.nombre.trim().split(/\s+/)[0];
   const vacio = listo && !historial.length && !acciones.length && !enviando;
   const mostrarAyuda = modoAyuda && !enviando;
 
   return <>
-  <section className={styles.chat} aria-label="RIA">
+  <section
+    className={styles.chat}
+    aria-label="RIA"
+    onDragEnter={e => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      arrastreContador.current += 1;
+      setArrastrando(true);
+    }}
+    onDragOver={e => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    }}
+    onDragLeave={e => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      arrastreContador.current = Math.max(0, arrastreContador.current - 1);
+      if (arrastreContador.current === 0) setArrastrando(false);
+    }}
+    onDrop={e => {
+      if (!e.dataTransfer?.types?.includes("Files")) return;
+      e.preventDefault();
+      arrastreContador.current = 0;
+      setArrastrando(false);
+      if (!listo || enviando) return;
+      const archivos = Array.from(e.dataTransfer.files ?? []);
+      if (archivos.length) agregarArchivos(archivos.map(archivo => ({ archivo })));
+    }}
+  >
+    {arrastrando && (
+      <div className={styles.soltarOverlay} role="status">
+        Suelta aquí imágenes (JPG, PNG, WebP), PDF o texto (TXT, MD, CSV) · máx. {MAX_ADJUNTOS_RIA} archivos de 10 MB
+      </div>
+    )}
     <header className={styles.cabecera}>
       <MarcaRIA size={30} /><h1>RIA</h1><span>Conversación privada</span>
     </header>
-    <div className={styles.mensajes} ref={zona} aria-label="Conversación con RIA" onScroll={e => {
+    <div className={styles.mensajes} ref={zona} aria-label="Conversación con RIA"
+      onLoadCapture={() => {
+        if (seguir.current && zona.current && !idMensaje) {
+          zona.current.scrollTop = zona.current.scrollHeight;
+        }
+      }}
+      onScroll={e => {
       const scroll = e.currentTarget;
       seguir.current = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48;
     }}>
@@ -311,13 +520,15 @@ function ConversacionRIA() {
           const esUsuario = m.rol === "user";
           const esPersistido = m.id > 0;
           const estaEditando = editandoId === m.id;
+          const tieneAdjuntos = (m.adjuntos?.length ?? 0) > 0;
+          const resumenMsg = m.cuerpo.trim() || "Mensaje con adjunto";
 
           return (
             <AccionesMensaje
               key={m.id}
               propio={esUsuario}
               bloque={!esUsuario}
-              resumen={m.cuerpo}
+              resumen={resumenMsg}
               puedeCopiar={Boolean(m.cuerpo.trim())}
               puedeEditar={esUsuario && esPersistido}
               puedeEliminar={esUsuario && esPersistido}
@@ -328,16 +539,17 @@ function ConversacionRIA() {
                 setErrorEdicion(null);
                 setEditandoId(m.id);
               }}
-              onEliminar={() => setConfirmarEliminar({ id: m.id, resumen: m.cuerpo })}
+              onEliminar={() => setConfirmarEliminar({ id: m.id, resumen: resumenMsg })}
             >
               <article
                 id={`ria-${m.id}`}
-                className={`${styles.mensaje} ${esUsuario ? styles.propia : ""}`}
+                className={`${styles.mensaje} ${esUsuario ? styles.propia : ""} ${esUsuario && tieneAdjuntos ? styles.propiaConAdjuntos : ""}`}
                 aria-label={esUsuario ? "Tu mensaje" : "Respuesta de RIA"}
               >
                 {estaEditando ? (
                   <EditorMensaje
                     valorInicial={m.cuerpo}
+                    permitirVacio={tieneAdjuntos}
                     guardando={guardandoEdicion}
                     error={errorEdicion}
                     onGuardar={nuevo => void guardarEdicion(m.id, nuevo)}
@@ -348,7 +560,14 @@ function ConversacionRIA() {
                   />
                 ) : esUsuario ? (
                   <>
-                    <p>{m.cuerpo}</p>
+                    {m.cuerpo ? <p>{m.cuerpo}</p> : null}
+                    {tieneAdjuntos && (
+                      <div className={styles.adjuntosLista}>
+                        {m.adjuntos?.map(adj => (
+                          <AdjuntoVista key={adj.id} adjunto={adj} propio urlArchivo={api.urlAdjuntoRIA(adj.id)} />
+                        ))}
+                      </div>
+                    )}
                     <MarcaEditado fecha={m.editado_en} />
                   </>
                 ) : (
@@ -361,8 +580,20 @@ function ConversacionRIA() {
         {!mostrarAyuda && acciones.map(x => <TarjetaAccionRIA
           key={x.id} accion={x} ocupada={ocupadas.includes(x.id)} error={erroresAccion[x.id]} onDecidir={confirmar => void decidir(x, confirmar)}
         />)}
-        {enviando && <>
-          <article className={`${styles.mensaje} ${styles.propia}`} aria-label="Tu mensaje"><p>{pregunta}</p></article>
+        {envioEnCurso && <>
+          <article
+            className={`${styles.mensaje} ${styles.propia} ${envioEnCurso.adjuntos.length > 0 ? styles.propiaConAdjuntos : ""}`}
+            aria-label="Tu mensaje"
+          >
+            {envioEnCurso.texto ? <p>{envioEnCurso.texto}</p> : null}
+            {envioEnCurso.adjuntos.length > 0 && (
+              <div className={styles.adjuntosLista}>
+                {envioEnCurso.adjuntos.map(adj => (
+                  <AdjuntoVista key={adj.id} adjunto={adj} propio urlArchivo={api.urlAdjuntoRIA(adj.id)} />
+                ))}
+              </div>
+            )}
+          </article>
           {respuesta ? <article className={styles.mensaje} aria-label="Respuesta de RIA"><RespuestaRIA texto={respuesta} transmitiendo /></article> : herramienta ? <ProgresoHerramientaRIA texto={herramienta} /> : <p role="status" className={styles.pensando}>Pensando</p>}
         </>}
         {error && <div role="alert" className={styles.error}>{error} {!listo && <Boton variante="secundario" tamano="sm" onClick={() => { setError(""); setIntento(n => n + 1); }}>Reintentar</Boton>}</div>}
@@ -382,20 +613,73 @@ function ConversacionRIA() {
           }}
         />
       )}
-      <form className={styles.form} data-rc-compositor data-rc-placeholder="Escribe a RIA…" onSubmit={e => { e.preventDefault(); publicar(texto); }}>
-        <textarea ref={entrada} aria-label="Mensaje para RIA" placeholder="Escribe a RIA…" rows={1} maxLength={2000}
-          value={texto} onChange={e => setTexto(e.currentTarget.value)} onKeyDown={e => {
-            if (esComposicionIME(e.nativeEvent)) return;
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              publicar(texto);
-            }
-          }} />
+      {errorAdjunto && (
+        <p className={styles.errorAdjunto} role="alert">
+          <span>{errorAdjunto}</span>
+          <button type="button" className={styles.errorCerrar} onClick={() => setErrorAdjunto(null)} aria-label="Cerrar aviso">
+            <X size={14} strokeWidth={2} />
+          </button>
+        </p>
+      )}
+      {pendientes.length > 0 && (
+        <div className={adjuntosStyles.pendientes} data-rc-chips-ria>
+          {pendientes.map(p => (
+            <div
+              key={p.id}
+              className={`${adjuntosStyles.pendiente} ${p.estado === "error" ? adjuntosStyles.pendienteError : ""}`}
+              title={p.nombre}
+            >
+              <span className={adjuntosStyles.pendienteIcono} aria-hidden="true">
+                {p.esImagen && p.previewUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={p.previewUrl} alt="" className={adjuntosStyles.pendienteMiniatura} />
+                ) : (
+                  <FileText size={20} strokeWidth={1.75} />
+                )}
+              </span>
+              <span className={adjuntosStyles.pendienteTexto}>
+                <span className={adjuntosStyles.pendienteNombre}>{p.nombre}</span>
+                {p.estado === "subiendo" && (p.avance !== undefined
+                  ? <progress className={adjuntosStyles.progresoChat} aria-label={`Subida de ${p.nombre}`} max={100} value={p.avance} />
+                  : <span className={adjuntosStyles.pendienteEstado}>Guardando…</span>)}
+                {p.estado === "error" && <span className={adjuntosStyles.pendienteEstado} title={p.error}>{p.error || "No se subió"}</span>}
+                {p.estado === "listo" && <span className={adjuntosStyles.pendienteEstado}>{fmtPeso(p.tamano)}</span>}
+              </span>
+              <button
+                type="button"
+                className={adjuntosStyles.pendienteQuitar}
+                aria-label={`Quitar ${p.nombre}`}
+                disabled={enviando}
+                onClick={() => quitarPendiente(p.id)}
+              >
+                <X size={18} strokeWidth={1.75} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <form className={styles.form} data-rc-compositor onSubmit={e => { e.preventDefault(); publicar(texto, true); }}>
+        <MenuAdjuntos
+          modo="ria"
+          onArchivos={agregarArchivos}
+          onError={m => setErrorAdjunto(m)}
+          deshabilitado={!listo || enviando || microActivo}
+        />
+        <div className={styles.cajaEntrada} data-rc-placeholder="Escribe a RIA…">
+          <textarea ref={entrada} aria-label="Mensaje para RIA" placeholder="Escribe a RIA…" rows={1} maxLength={2000}
+            value={texto} onChange={e => setTexto(e.currentTarget.value)} onPaste={manejarPegado} onKeyDown={e => {
+              if (esComposicionIME(e.nativeEvent)) return;
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                publicar(texto, true);
+              }
+            }} />
+        </div>
         <button type="button" className={styles.micro} data-rc-compositor-boton aria-label={dictado.estado === "grabando" ? "Detener dictado" : "Dictar mensaje"}
           aria-pressed={dictado.estado === "grabando"} disabled={!listo || enviando || dictado.estado === "iniciando" || dictado.estado === "procesando"} onClick={dictado.alternar}>
           {dictado.estado === "grabando" ? <Square size={17} aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
         </button>
-        <button type="submit" className={styles.enviar} data-rc-compositor-boton aria-label="Enviar a RIA" disabled={!listo || !texto.trim() || enviando || microActivo}><ArrowUp size={20} aria-hidden="true" /></button>
+        <button type="submit" className={styles.enviar} data-rc-compositor-boton aria-label="Enviar a RIA" disabled={!listo || (!texto.trim() && !hayListos) || subiendoAdjunto || enviando || microActivo}><ArrowUp size={20} aria-hidden="true" /></button>
       </form>
       {dictado.errorVoz ? <p role="alert" className={styles.error}>{dictado.errorVoz}</p> : microActivo && <p role="status" className={styles.voz}>{dictado.estado === "grabando" ? "Escuchando…" : dictado.estado === "iniciando" ? "Activando micrófono…" : "Transcribiendo…"}</p>}
     </div>

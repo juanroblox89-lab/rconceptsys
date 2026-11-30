@@ -201,7 +201,7 @@ export const api = {
       method: 'POST',
     }),
   patchRIAMensaje: (id: number, cuerpo: string) =>
-    fetchApi<{ id: number; rol: 'user' | 'assistant'; cuerpo: string; creado_en: string; editado_en?: string | null }>(`/api/ria/${id}`, {
+    fetchApi<{ id: number; rol: 'user' | 'assistant'; cuerpo: string; adjuntos?: ChatAdjunto[]; creado_en: string; editado_en?: string | null }>(`/api/ria/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ cuerpo }),
     }),
@@ -210,9 +210,27 @@ export const api = {
       method: 'DELETE',
     }),
   restaurarRIAMensaje: (id: number) =>
-    fetchApi<{ id: number; rol: 'user' | 'assistant'; cuerpo: string; creado_en: string; editado_en?: string | null }>(`/api/ria/${id}/restaurar`, {
+    fetchApi<{ id: number; rol: 'user' | 'assistant'; cuerpo: string; adjuntos?: ChatAdjunto[]; creado_en: string; editado_en?: string | null }>(`/api/ria/${id}/restaurar`, {
       method: 'POST',
     }),
+  postRIAAdjunto: async (archivo: File, progreso?: (avance: number) => void) => {
+    const base = '/api/ria/subidas';
+    const reserva = await fetchApi<{ id: string; token: string; parte_bytes: number }>(base, {
+      method: 'POST',
+      body: JSON.stringify({ nombre: archivo.name, mime: archivo.type, tamano: archivo.size }),
+    });
+    const ruta = `${base}/${reserva.id}`;
+    const headers = { 'Content-Type': 'application/octet-stream', 'X-Subida-Chat': reserva.token };
+    for (let offset = 0, indice = 0; offset < archivo.size; offset += reserva.parte_bytes, indice++) {
+      const parte = archivo.slice(offset, offset + reserva.parte_bytes);
+      await fetchApi(`${ruta}/partes/${indice}`, { method: 'PUT', headers, body: parte });
+      progreso?.(Math.round(((offset + parte.size) / archivo.size) * 95));
+    }
+    const adjunto = await fetchApi<ChatAdjunto>(`${ruta}/finalizar`, { method: 'POST', headers });
+    progreso?.(100);
+    return adjunto;
+  },
+  urlAdjuntoRIA: (id: number) => `/api/ria/adjuntos/${id}/archivo`,
   postChatAdjunto: async (archivo: File, duracionSeg?: number, progreso?: (avance: number) => void) => {
     const base = '/api/chat/subidas';
     const reserva = await fetchApi<{ id: string; token: string; parte_bytes: number }>(base, {

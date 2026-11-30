@@ -1,6 +1,6 @@
 # Manual de administración · RIA
 
-En el chat privado puedes preguntar «¿Qué le falta entregar a Carlos?», «Crea una tarea para Andrés: reel de Villa Grande el lunes a las 10» o «Anota en Villa Grande que prefieren videos de 30 s». Si pides eliminar o borrar una tarea que todavía no se entregó, RIA la cancela (no se borra; queda como cancelada). Usa el tipo de trabajo correcto y pregunta si falta un dato necesario. RIA no guarda nada hasta recibir una confirmación en la tarjeta.
+En el chat privado puedes preguntar «¿Qué le falta entregar a Carlos?», «Crea una tarea para Andrés: reel de Villa Grande el lunes a las 10» o «Anota en Villa Grande que prefieren videos de 30 s». Si adjuntas imágenes (JPG, PNG, WebP) o PDFs en la conversación, también puedes pedirle que cree o actualice una tarea con esos archivos como referencia (y usar texto de TXT, MD o CSV en la descripción o el guion). Si pides eliminar o borrar una tarea que todavía no se entregó, RIA la cancela (no se borra; queda como cancelada). Usa el tipo de trabajo correcto y pregunta si falta un dato necesario. RIA no guarda nada hasta recibir una confirmación en la tarjeta.
 
 ## Trabajos y Clientes
 

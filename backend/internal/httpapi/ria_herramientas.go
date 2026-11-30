@@ -35,6 +35,14 @@ func esquemaRIA(obligatorios string, campos ...string) map[string]any {
 	propiedades := map[string]any{}
 	for i := 0; i < len(campos); i += 2 {
 		nombre, descripcion := campos[i], campos[i+1]
+		if nombre == "adjuntos" {
+			propiedades[nombre] = map[string]any{
+				"type":        "array",
+				"items":       map[string]string{"type": "string"},
+				"description": descripcion,
+			}
+			continue
+		}
 		tipo := "string"
 		switch nombre {
 		case "vencidas", "archivadas":

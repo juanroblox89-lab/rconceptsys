@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -53,6 +54,9 @@ func (a *API) bucleRIA(ctx context.Context, p *store.Perfil, mensajes []riaMensa
 		}
 		d, e := inferir(ctx, mensajes, defs)
 		if e != nil {
+			if errors.Is(e, errRIAVisionNoAdmitida) {
+				return "La ruta de IA activa no pudo analizar la imagen adjunta en este intento. Puedes intentarlo de nuevo o describir lo que necesitas."
+			}
 			return cierreRIA
 		}
 		if d.SinHerramientas {

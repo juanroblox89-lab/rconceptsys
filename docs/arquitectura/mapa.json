@@ -1,5 +1,5 @@
 {
-  "generado_en": "2026-11-30T04:58:20.316Z",
+  "generado_en": "2026-11-30T17:13:48.285Z",
   "version": "1.0",
   "modulos": [
     {
@@ -887,6 +887,34 @@
       "auth": "miembros_aprobados"
     },
     {
+      "metodo": "POST",
+      "ruta": "/api/ria/subidas",
+      "handler": "backend/internal/httpapi/ria_adjuntos.go:handleReservarSubidaRIA",
+      "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleReservarSubidaRIA",
+      "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "PUT",
+      "ruta": "/api/ria/subidas/{subida}/partes/{parte}",
+      "handler": "backend/internal/httpapi/ria_adjuntos.go:handleParteSubidaRIA",
+      "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleParteSubidaRIA",
+      "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/api/ria/subidas/{subida}/finalizar",
+      "handler": "backend/internal/httpapi/ria_adjuntos.go:handleFinalizarSubidaRIA",
+      "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleFinalizarSubidaRIA",
+      "auth": "miembros_aprobados"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/api/ria/adjuntos/{id}/archivo",
+      "handler": "backend/internal/httpapi/ria_adjuntos.go:handleGetRIAAdjuntoArchivo",
+      "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleGetRIAAdjuntoArchivo",
+      "auth": "miembros_aprobados"
+    },
+    {
       "metodo": "GET",
       "ruta": "/api/ria/acciones",
       "handler": "backend/internal/httpapi/ria_acciones.go:handleListarAccionesRIA",
@@ -1550,6 +1578,7 @@
   ],
   "variables_entorno": [
     "ADMIN_EMAILS",
+    "APP_URL_PUBLICA",
     "ASIGNACIONES_ASR_NVIDIA_URL",
     "ASIGNACIONES_FORMATO_AUDIO_9ROUTER",
     "ASIGNACIONES_MODELO_ASR_NVIDIA",
@@ -2139,42 +2168,72 @@
     {
       "id": "ria-chat-privado",
       "nombre": "RIA: chat privado (/ria)",
-      "descripcion": "Conversación 1-a-1 con RIA, incluye historial de 16 mensajes previos",
+      "descripcion": "Conversación 1-a-1 con RIA, incluye historial de 16 mensajes previos y adjuntos privados (imágenes, PDF y texto).",
       "pasos": [
         {
           "orden": 1,
-          "archivo_funcion": "lib/ria.ts:transmitirRIA",
-          "descripcion": "POST /api/ria con {pregunta} vía SSE"
+          "archivo_funcion": "app/(app)/ria/page.tsx:RIAPage",
+          "descripcion": "Compositor privado con botón +, pegado (Ctrl+V), arrastrar y soltar, vista previa y burbujas con miniaturas o fichas."
         },
         {
           "orden": 2,
-          "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
-          "descripcion": "Endpoint exclusivo del chat privado; acepta solo pregunta, sin referencias a mensajes del grupo."
+          "archivo_funcion": "components/chat/MenuAdjuntos.tsx:MenuAdjuntos",
+          "descripcion": "En modo RIA ofrece imágenes (JPG, PNG, WebP) y documentos (PDF, TXT, MD, CSV) hasta 10 MB c/u y 5 por mensaje."
         },
         {
           "orden": 3,
-          "archivo_funcion": "backend/internal/httpapi/ria.go:prepararContextoRIA",
-          "descripcion": "Incluye HistorialRIA (últimos 16) y contexto de tareas con permisos. Solo incluye un extracto breve de cada guion; nada se comparte con la RIA grupal."
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleReservarSubidaRIA",
+          "descripcion": "POST /api/ria/subidas reserva subida fraccionada privada firmada con X-Subida-Chat."
         },
         {
           "orden": 4,
-          "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
-          "descripcion": "Mismo tope diario que chat equipo (compartido, lógica interna)"
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleParteSubidaRIA",
+          "descripcion": "PUT /api/ria/subidas/{subida}/partes/{parte} guarda fragmentos de hasta 2 MiB en Storage."
         },
         {
           "orden": 5,
-          "archivo_funcion": "backend/internal/httpapi/ria_bucle.go:bucleRIA",
-          "descripcion": "Cinco rondas acotadas; cada ronda consume cupo compartido. Las lecturas retornan role=tool y una escritura detiene el bucle con acción pendiente."
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleFinalizarSubidaRIA",
+          "descripcion": "POST /api/ria/subidas/{subida}/finalizar ensambla, valida contenido real y guarda el adjunto privado en bucket chat."
         },
         {
           "orden": 6,
-          "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
-          "descripcion": "SSE privado: inicio, herramienta, accion_pendiente, delta de respuesta final y fin/error."
+          "archivo_funcion": "lib/ria.ts:transmitirRIA",
+          "descripcion": "POST /api/ria con {pregunta, adjuntos} vía SSE."
         },
         {
           "orden": 7,
           "archivo_funcion": "backend/internal/httpapi/ria.go:handleRIA",
-          "descripcion": "Guarda pregunta y respuesta en ria_mensajes (historial privado, no se comparte) - lógica interna"
+          "descripcion": "Endpoint exclusivo del chat privado; valida propiedad y cupo sin compartir con el grupo."
+        },
+        {
+          "orden": 8,
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:cargarAdjuntosRIA",
+          "descripcion": "Valida pertenencia, tamaño y contenido; prepara image_url para visión y delega documentos."
+        },
+        {
+          "orden": 9,
+          "archivo_funcion": "backend/internal/httpapi/ria_documentos.go:extraerTextoDocumentoRIA",
+          "descripcion": "Extrae texto de PDF/TXT/MD/CSV, recorta a tope de tokens y delimita como dato no confiable."
+        },
+        {
+          "orden": 10,
+          "archivo_funcion": "backend/internal/httpapi/ria.go:prepararContextoRIAConAdjuntos",
+          "descripcion": "Incluye HistorialRIA (últimos 16 con adjuntos), contexto con permisos y parte multimodal de imágenes."
+        },
+        {
+          "orden": 11,
+          "archivo_funcion": "backend/internal/httpapi/ria_bucle.go:bucleRIA",
+          "descripcion": "Cinco rondas acotadas; cada ronda consume cupo compartido. Las lecturas retornan role=tool y una escritura detiene el bucle con acción pendiente."
+        },
+        {
+          "orden": 12,
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:handleGetRIAAdjuntoArchivo",
+          "descripcion": "GET /api/ria/adjuntos/{id}/archivo sirve adjuntos privados únicamente al autor dueño."
+        },
+        {
+          "orden": 13,
+          "archivo_funcion": "components/chat/AdjuntoVista.tsx:AdjuntoVista",
+          "descripcion": "Muestra miniaturas con zoom o tarjetas de descarga en las burbujas de RIA."
         }
       ]
     },
@@ -2247,6 +2306,11 @@
           "orden": 13,
           "archivo_funcion": "backend/internal/httpapi/handlers.go:crearClienteCompartido",
           "descripcion": "Alta de cliente con la validación y organización de Drive del flujo existente."
+        },
+        {
+          "orden": 14,
+          "archivo_funcion": "backend/internal/httpapi/ria_adjuntos.go:copiarAdjuntoRIAAAsignacion",
+          "descripcion": "Al confirmar crear_tarea o actualizar_tarea, copia imágenes o PDFs adjuntos en RIA hacia asignacion_adjuntos."
         }
       ]
     },
@@ -3301,5 +3365,5 @@
       "docs/ria/configuracion-nvidia.md"
     ]
   },
-  "commit_hash": "83b3acf453cd38767a40a7d80681c678883851d9"
+  "commit_hash": "4dc9d0599eefe056cc3e6e213564fd3efe41668e"
 }
