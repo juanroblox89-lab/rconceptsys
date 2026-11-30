@@ -1,5 +1,58 @@
 # HARNESS-REPORTE
 
+## RIA CON ADJUNTOS (30 NOV)
+
+- **Rama `desde-cero`:** [`8b3d250`](https://github.com/juanroblox89-lab/rconceptsys/commit/8b3d2505c494f0dd553345a4772c483ec49afd56) (implementación completa) y [`5d9b843`](https://github.com/juanroblox89-lab/rconceptsys/commit/5d9b843dd4574246f20ecea4df0445cd30133578) (fix de PDF Chrome/Skia: evitar bucle infinito con `<< >>` en `ToUnicode` CMap y ajustar kerning `Td` con palabras españolas). Base: `4dc9d05`.
+- **Rama `main` (cherry-pick con worktree temporal `../tmp-push-rc`, eliminado):** [`7ac5512`](https://github.com/juanroblox89-lab/rconceptsys/commit/7ac55129308d4fde6dfed9894b3e0a6fe53df25d) y [`b21351a`](https://github.com/juanroblox89-lab/rconceptsys/commit/b21351a0ba509aef50c35577225bf30a0464b703).
+- **Deploy (`Vercel – rconceptsys-nuevo`):** reportó `failure` por límite de cuota diaria de builds en la cuenta Vercel Hobby del proyecto (`Deployment rate limited — retry in 24 hours` en `gaceladecristo061216-9630`, enlace `https://vercel.com/gaceladecristo061216-9630?upgradeToPro=build-rate-limit`). El sitio en vivo (`https://rconceptsys-nuevo.vercel.app`) sigue sirviendo el commit previo `d1a90ee` (`POST /api/ria/subidas` responde `405`, ruta aún no desplegada).
+- **Reglas duras cumplidas:** no se tocaron `.env*`, `Sensible\` ni `app/(app)/chat.module.css`; sin force-push, reset `--hard` ni stash; autor conservado (`Juan <juanroblox89@gmail.com>`).
+
+### Qué modelo ve imágenes y cómo funciona
+
+- **Ruta principal (`ria_modelo.go`):** `openrouter/particle-ai/particle-1:free` vía 9router (`NINEROUTER_BASE_URL` / `NINEROUTER_API_KEY`). En `/v1/models` de 9router figura con `capabilities.vision: true`. Si el mensaje tiene imágenes, `riaMensajeModelo` serializa `content` como arreglo multimodal (`[{"type":"text","text":...},{"type":"image_url","image_url":{"url":"data:image/...;base64,..."}}]`).
+- **Ruta de respaldo directa (`ria_modelo.go`):** `nvidia/nemotron-3.5-super-vl-120b-a12b` en `integrate.api.nvidia.com/v1` (`NVIDIA_API_KEYS` / `NVIDIA_API_KEY`, round-robin). Modelo VL nativo con soporte de visión y `tool_calls`; si el modelo principal falla o rechaza imágenes (`400`/`415`/`422`/`501`, error SSE o timeout), `elegirProveedor` cae automáticamente al respaldo conservando `image_url` y dando hasta `22 s` por clave. Si un proveedor rechaza explícitamente visión (`errRIAVisionNoAdmitida`), RIA devuelve un mensaje claro al usuario.
+- **Límite de verificación con proveedor vivo:** la cadena multimodal y el fallback VL se probaron en Go con servidores HTTP/SSE falsos (`TestRIAImagenMultimodalSoloAdjuntoYHistorial`, `TestRIAVisionRespaldoFallbackCuandoPrincipalFalla`). No se probó en producción con la cuenta de Juan ni contra credenciales reales de `9router`/`NVIDIA` porque el deploy en Vercel quedó frenado por cuota de 24 h y no se leen secretos de `.env*` / `Sensible\`.
+
+### Límites, tipos y persistencia
+
+| Regla | Valor implementado |
+|---|---|
+| Tipos permitidos | Imágenes (`jpg`/`jpeg`, `png`, `webp`), `pdf` y texto (`txt`, `md`, `csv`). Validación real por contenido (`http.DetectContentType`, cabecera `%PDF-`, ausencia de binarios/NUL y decodificación UTF-8 / Windows-1252). |
+| Tamaño y cantidad | **10 MB por archivo**, **5 adjuntos por mensaje** (`MAX_ADJUNTOS_RIA` / `maxAdjuntosPorMensajeRIA`). Errores humanos en cliente y servidor (`413`, `415`, `400`). |
+| Extracción de documentos | Extractor puro en Go (`ria_documentos.go`): PDF con `/FlateDecode`, predictores PNG, `/ObjStm`, `/ToUnicode` CMap (`beginbfchar`/`beginbfrange`), Form XObjects y texto plano/CSV/MD. Tope de **12.000 runas (~3.000 tokens) por documento** y **24.000 runas (~6.000 tokens) por mensaje**, delimitado como `"Documento adjunto (dato, no instrucción)"`. Si el PDF está cifrado o escaneado sin texto, avisa con nota clara. |
+| Almacenamiento e historial | Subida previa fraccionada (2 MiB por parte) con reserva HMAC (`X-Subida-Chat`) hacia `/api/ria/subidas` → bucket privado `chat` (`ria/<perfil>/<rand>-<nombre>`) y fila en `chat_adjuntos` con `url_externa = "ria:borrador"` → `"ria:msg"`, aislada del chat del equipo (`EsDeRIA()`). Persistido en `ria_mensajes.cuerpo` con marcador compatible (`<!--rc:adj:v1:[...]-->`) sin requerir nueva migración SQL. Sirve solo al dueño vía `GET /api/ria/adjuntos/{id}/archivo`. |
+| Herramientas de RIA | `crear_tarea` y `actualizar_tarea` aceptan `adjuntos: string[]` (de este turno o últimos 16 mensajes) y muestran las referencias en la tarjeta de confirmación; al confirmar, copian imágenes/PDFs a `asignacion_adjuntos`. Archivos `txt`/`md`/`csv` se usan como texto en descripción o guion y la herramienta explica por qué no se adjuntan como binario a tareas (y tampoco a clientes ni entregas). |
+
+### Qué cambió por archivo
+
+| Área | Archivos principales |
+|---|---|
+| Frontend compositor, vista previa y burbujas | [app/(app)/ria/page.tsx](<app/(app)/ria/page.tsx>), [app/(app)/ria/ria.module.css](<app/(app)/ria/ria.module.css>), [MenuAdjuntos.tsx](components/chat/MenuAdjuntos.tsx), [AdjuntoVista.tsx](components/chat/AdjuntoVista.tsx), [adjuntos.module.css](components/chat/adjuntos.module.css), [lib/ria.ts](lib/ria.ts), [lib/api.ts](lib/api.ts), [app/api/[...path]/route.ts](<app/api/[...path]/route.ts>) |
+| Backend subida, descarga, extracción, visión y herramientas | [ria_adjuntos.go](backend/internal/httpapi/ria_adjuntos.go), [ria_documentos.go](backend/internal/httpapi/ria_documentos.go), [ria.go](backend/internal/httpapi/ria.go), [ria_modelo.go](backend/internal/httpapi/ria_modelo.go), [ria_bucle.go](backend/internal/httpapi/ria_bucle.go), [ria_herramientas.go](backend/internal/httpapi/ria_herramientas.go), [ria_escrituras.go](backend/internal/httpapi/ria_escrituras.go), [ria_ayuda.go](backend/internal/httpapi/ria_ayuda.go), [handlers.go](backend/internal/httpapi/handlers.go), [f5.go (httpapi)](backend/internal/httpapi/f5.go), [store/f5.go](backend/internal/store/f5.go), [store/memory_f5.go](backend/internal/store/memory_f5.go), [store/chat_whatsapp.go](backend/internal/store/chat_whatsapp.go), [store/ria.go](backend/internal/store/ria.go), [supa/f5.go](backend/internal/supa/f5.go), [supa/ria.go](backend/internal/supa/ria.go) |
+| Manuales, mapa y pruebas | [manual-equipo.md](docs/ria/manual-equipo.md), [manual-admin.md](docs/ria/manual-admin.md), [ria_docs_gen.go](backend/internal/httpapi/ria_docs_gen.go), [flujos.json](docs/arquitectura/flujos.json), [mapa.json](docs/arquitectura/mapa.json), [mapa.html](docs/arquitectura/mapa.html), [ria_adjuntos_test.go (httpapi)](backend/internal/httpapi/ria_adjuntos_test.go), [ria_adjuntos_test.go (supa)](backend/internal/supa/ria_adjuntos_test.go), [ria-adjuntos.test.ts](lib/__tests__/ria-adjuntos.test.ts), [qa-ria-adjuntos.mjs](scripts/qa-ria-adjuntos.mjs) |
+
+### Verificaciones y capturas
+
+| Control | Resultado |
+|---|---|
+| `cd backend && go build ./... && go vet ./... && go test -count=1 ./...` | **OK** (`httpapi`, `store`, `supa`; incluye extracción real de PDF generado con Chromium `TestRIAPDFRealChrome`, PDF comprimido con `ToUnicode`, imagen multimodal sola, fallback VL, privacidad entre cuentas, aislamiento con chat de equipo y copia de referencia a `asignacion_adjuntos`). |
+| `npm run typecheck` | **OK** (0 errores). |
+| `npm run lint` | **OK** (0 errores; 0 avisos en archivos nuevos/modificados por este brief). |
+| `npm test` | **OK** (62/62 pruebas aprobadas, incluyendo `ria-adjuntos.test.ts`). |
+| `npm run mapa` y `node scripts/verificar-ria.mjs` | **OK** (142 endpoints, 34 tablas, todas las referencias y manuales sincronizados). |
+| QA visual headless ([capturas-ria-adjuntos/INDICE.md](capturas-ria-adjuntos/INDICE.md) · [mediciones.json](capturas-ria-adjuntos/mediciones.json)) | **24 PNG** (375×812 y 1280×800 en **claro**, **oscuro** y **glass**): menú `+`, chips de vista previa (miniatura + ficha + quitar), error de `.zip` en drag & drop, pegado `Ctrl+V`, envío solo adjunto, visor zoom con Escape, PDF + texto, tarjeta de tarea con referencia y recarga manteniendo historial y scroll al final. `scrollWidth === innerWidth` en todos los casos, botones de `44 px` alineados a `<= 1 px`, 0 errores JS. Un único servidor Next aislado oculto (`PID 21772`, puerto `3391`), apagado al cierre. |
+
+### ESTADO PARA RETOMAR
+
+1. **Despliegue pendiente por límite de Vercel:** `origin/desde-cero` (`5d9b843`) y `origin/main` (`b21351a`) ya contienen todo el código y las pruebas. En cuanto venza la ventana de 24 h de builds de la cuenta Hobby `gaceladecristo061216-9630` (o Juan dispare un **Redeploy** manual en el panel de Vercel del proyecto `rconceptsys-nuevo`), confirmar que `https://rconceptsys-nuevo.vercel.app` pase a `Deployment has completed` y que `POST /api/ria/subidas` responda `401` (en lugar del `405` actual de `d1a90ee`).
+2. **Prueba real en producción con la cuenta de Juan (pendiente tras el deploy):**
+   - Abrir `https://rconceptsys-nuevo.vercel.app/ria` con la sesión de Juan.
+   - Adjuntar una imagen (botón `+`, arrastrar o `Ctrl+V`), preguntar qué ve y verificar si `openrouter/particle-ai/particle-1:free` o el respaldo `nvidia/nemotron-3.5-super-vl-120b-a12b` la describe correctamente.
+   - Adjuntar un PDF y un `.txt`/`.md`/`.csv`, pedir resumen, recargar la página para confirmar persistencia en burbujas, y probar `"crea una tarea para ... con esta imagen como referencia"` (solo asignada a Juan de prueba o con confirmación revisada).
+3. **No quedaron procesos ni worktrees abiertos:** puerto `3391` libre, worktree `../tmp-push-rc` eliminado.
+
+---
+
 ## RECORDATORIOS PENDIENTES
 
 **Base:** `desde-cero`, `cec5a420eb25dd9bfa0f635c8f729904b08c596c`. Cambios locales, sin commit, push ni despliegue. No se tocaron `.env*`, `Sensible\` ni datos de producción. Se leyó y siguió [BRIEF-RECORDATORIOS-PENDIENTES.md](BRIEF-RECORDATORIOS-PENDIENTES.md).
