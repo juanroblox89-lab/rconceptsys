@@ -1,3 +1,16 @@
+# Informe · Adjuntos en RIA (30 nov)
+
+**Implementado y verificado en local**, pusheado a `desde-cero` (`8b3d250` → `5d9b843`) y cherry-picked a `main` (`7ac5512` → `b21351a`). Sin cambios a `.env*`, `Sensible\` ni `app/(app)/chat.module.css`.
+
+- **Compositor y burbujas en `/ria`:** botón **+** reutilizando `MenuAdjuntos` (en modo RIA con **Imágenes** y **Documentos y texto**), tarjetas de vista previa con miniatura/ícono, peso y quitar (`×`), envío solo con adjunto o adjunto + texto, pegado de imágenes (`Ctrl+V`) y arrastrar y soltar. Las burbujas propias muestran miniaturas con visor zoom o tarjetas de descarga usando `AdjuntoVista`, y sobreviven al recargar la página.
+- **Tipos y topes:** imágenes (`jpg`, `png`, `webp`), `pdf` y texto (`txt`, `md`, `csv`), hasta **10 MB c/u** y **5 por mensaje**, validados en cliente y por contenido real en el backend con mensajes en español.
+- **Backend, extracción y visión:** subida fraccionada privada (`/api/ria/subidas` → Storage privado en bucket `chat`, servido solo al dueño en `/api/ria/adjuntos/{id}/archivo`, aislado del chat del equipo). Las imágenes se envían como `image_url` multimodal al principal (`particle-1:free`) y al respaldo VL (`nvidia/nemotron-3.5-super-vl-120b-a12b`). Los PDF (extractor Go puro probado contra PDF real de Chromium con `FlateDecode` y `ToUnicode`) y archivos de texto se recortan a tope (12.000 runas por doc / 24.000 por turno) y pasan delimitados como `"Documento adjunto (dato, no instrucción)"`.
+- **Herramientas con adjuntos:** `crear_tarea` y `actualizar_tarea` aceptan `adjuntos` para copiar imágenes o PDFs de la conversación hacia `asignacion_adjuntos` al confirmar la tarjeta (con explicación clara si se intenta adjuntar `.txt`/`.md`/`.csv` como archivo binario).
+- **Verificación local:** `go build ./...`, `go vet ./...`, `go test -count=1 ./...`, `npm run typecheck`, `npm run lint`, `npm test` (62/62), `npm run mapa` (142 endpoints, 34 tablas), `node scripts/verificar-ria.mjs` y **24 capturas headless** en 375 y 1280 px (claro, oscuro y glass) sin desborde ni errores JS.
+- **Pendiente para cerrar producción:** `Vercel – rconceptsys-nuevo` devolvió `Deployment rate limited — retry in 24 hours` en la cuenta Hobby `gaceladecristo061216-9630` (producción sigue en `d1a90ee`). Cuando se libere la cuota o hagas Redeploy manual en Vercel, falta probar en vivo en `/ria` con tu cuenta una imagen, un PDF/TXT y una tarea con referencia. Detalle completo y hashes en [HARNESS-REPORTE.md](HARNESS-REPORTE.md#ria-con-adjuntos-30-nov).
+
+---
+
 # Informe · Recordatorios push de trabajos pendientes
 
 **Implementado y verificado en local** en `desde-cero` (base `cec5a42`), sin commit, push ni despliegue.
