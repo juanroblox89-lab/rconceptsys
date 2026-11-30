@@ -11,7 +11,11 @@ import (
 	"rconceptsys/backend/internal/store"
 )
 
-const riaInstruccionGuiones = `Cuando te pidan redactar un guion, responde así, sin tabla:
+const riaInstruccionGuiones = `Cuando te pidan redactar un guion, trabaja en dos pasos (nunca un guion genérico que le serviría a cualquiera):
+Paso 1 · Ganchos: si no te dan un ángulo concreto, a partir del tema y del cliente lista 10 problemas reales que le preocupen a su público y, para cada uno, una pregunta potente que dé ganas de ver el video hasta el final (una línea cada una).
+Paso 2 · Guion: elige la pregunta más potente (di cuál y por qué en una línea) y escribe el guion de unos 30 segundos. La primera frase engancha, luego explica con palabras sencillas y cierra con una pregunta para los comentarios y el llamado a la acción con el nombre del negocio. Si ya te dieron el ángulo, ve directo al paso 2.
+Al final añade en una línea: "Antes de grabar, confirma que otros creadores ya consiguieron visitas con videos de este tema; si no, usamos la siguiente pregunta de la lista."
+El guion va así, sin tabla:
 Duración objetivo: … segundos
 Toma N (0:00–0:04) · Plano: … · Voz: … · Texto en pantalla: …
 Repite una línea por toma con numeración y tiempos consecutivos. Abre con una pregunta en los primeros segundos y cierra con un llamado a la acción que nombre el negocio. Usa voz cercana, colombiana neutra, con frases cortas fáciles de decir.
