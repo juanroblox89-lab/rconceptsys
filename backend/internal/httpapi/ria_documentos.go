@@ -856,12 +856,18 @@ func tokenizarCMap(data []byte) []string {
 				i++
 			}
 		case '<':
+			if i+1 < len(data) && data[i+1] == '<' {
+				i += 2
+				continue
+			}
 			j := bytes.IndexByte(data[i+1:], '>')
 			if j < 0 {
 				return out
 			}
 			out = append(out, string(data[i+1:i+1+j]))
 			i += j + 2
+		case '>':
+			i++
 		case '[', ']':
 			out = append(out, string(data[i]))
 			i++
@@ -869,6 +875,10 @@ func tokenizarCMap(data []byte) []string {
 			j := i
 			for j < len(data) && data[j] > ' ' && data[j] != '<' && data[j] != '>' && data[j] != '[' && data[j] != ']' {
 				j++
+			}
+			if j == i {
+				i++
+				continue
 			}
 			out = append(out, string(data[i:j]))
 			i = j
@@ -969,10 +979,18 @@ func tokenizarFlujoPDF(b []byte) []pdfToken {
 			}
 			out = append(out, pdfToken{tipo: 'o', raw: b[i:j]})
 			i = j
+		case ')':
+			i++
+		case '>':
+			i++
 		default:
 			j := i
 			for j < len(b) && b[j] > ' ' && b[j] != '(' && b[j] != ')' && b[j] != '<' && b[j] != '>' && b[j] != '[' && b[j] != ']' && b[j] != '/' && b[j] != '%' {
 				j++
+			}
+			if j == i {
+				i++
+				continue
 			}
 			tok := b[i:j]
 			tipo := byte('o')
@@ -1102,12 +1120,15 @@ func interpretarFlujoTextoPDF(flujo []byte, fuentes map[string]*pdfFuente, xobje
 	var fuenteActual *pdfFuente
 	var ultimoY float64
 	tieneY := false
+	tamFuente := 12.0
+	ultimoTextoRunas := 0
 
 	asegurarSalto := func() {
 		s := out.String()
 		if len(s) > 0 && !strings.HasSuffix(s, "\n") {
 			out.WriteByte('\n')
 		}
+		ultimoTextoRunas = 0
 	}
 	asegurarEspacio := func() {
 		s := out.String()
@@ -1145,6 +1166,9 @@ func interpretarFlujoTextoPDF(flujo []byte, fuentes map[string]*pdfFuente, xobje
 			if len(pila) >= 2 {
 				nombre := strings.TrimPrefix(string(pila[len(pila)-2].raw), "/")
 				fuenteActual = fuentes[nombre]
+				if sz, err := strconv.ParseFloat(string(pila[len(pila)-1].raw), 64); err == nil && sz > 0 && sz < 200 {
+					tamFuente = sz
+				}
 			}
 		case "T*":
 			asegurarSalto()
@@ -1154,9 +1178,10 @@ func interpretarFlujoTextoPDF(flujo []byte, fuentes map[string]*pdfFuente, xobje
 				ty, _ := strconv.ParseFloat(string(pila[len(pila)-1].raw), 64)
 				if ty < -0.5 || ty > 0.5 {
 					asegurarSalto()
-				} else if tx > 2 {
+				} else if ultimoTextoRunas > 0 && tx > float64(ultimoTextoRunas)*tamFuente*0.75+tamFuente*0.35 {
 					asegurarEspacio()
 				}
+				ultimoTextoRunas = 0
 			}
 		case "Tm":
 			if len(pila) >= 6 {
@@ -1166,15 +1191,20 @@ func interpretarFlujoTextoPDF(flujo []byte, fuentes map[string]*pdfFuente, xobje
 				}
 				ultimoY = ty
 				tieneY = true
+				ultimoTextoRunas = 0
 			}
 		case "Tj":
 			if len(pila) >= 1 && (pila[len(pila)-1].tipo == 's' || pila[len(pila)-1].tipo == 'h') {
-				out.WriteString(decodificarBytesTextoPDF(pila[len(pila)-1].raw, fuenteActual))
+				dec := decodificarBytesTextoPDF(pila[len(pila)-1].raw, fuenteActual)
+				out.WriteString(dec)
+				ultimoTextoRunas += utf8.RuneCountInString(dec)
 			}
 		case "'", "\"":
 			asegurarSalto()
 			if len(pila) >= 1 && (pila[len(pila)-1].tipo == 's' || pila[len(pila)-1].tipo == 'h') {
-				out.WriteString(decodificarBytesTextoPDF(pila[len(pila)-1].raw, fuenteActual))
+				dec := decodificarBytesTextoPDF(pila[len(pila)-1].raw, fuenteActual)
+				out.WriteString(dec)
+				ultimoTextoRunas = utf8.RuneCountInString(dec)
 			}
 		case "TJ":
 			if len(pila) >= 1 && pila[len(pila)-1].tipo == ']' {
@@ -1182,9 +1212,11 @@ func interpretarFlujoTextoPDF(flujo []byte, fuentes map[string]*pdfFuente, xobje
 				for _, item := range pila[:len(pila)-1] {
 					switch item.tipo {
 					case 's', 'h':
-						out.WriteString(decodificarBytesTextoPDF(item.raw, fuenteActual))
+						dec := decodificarBytesTextoPDF(item.raw, fuenteActual)
+						out.WriteString(dec)
+						ultimoTextoRunas += utf8.RuneCountInString(dec)
 					case 'n':
-						if v, err := strconv.ParseFloat(string(item.raw), 64); err == nil && v < -120 {
+						if v, err := strconv.ParseFloat(string(item.raw), 64); err == nil && v < -250 {
 							asegurarEspacio()
 						}
 					}
