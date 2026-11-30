@@ -54,7 +54,7 @@ async function reenviar(req: NextRequest, ctx: { params: Promise<{ path: string[
   destino.search = new URL(req.url).search;
 
   const cabeceras = new Headers();
-  for (const nombre of ["content-type", "authorization", "cookie", "accept", "x-demo-user", "range", "if-range"]) {
+  for (const nombre of ["content-type", "authorization", "cookie", "accept", "x-demo-user", "x-subida-chat", "range", "if-range"]) {
     const v = req.headers.get(nombre);
     if (v !== null) cabeceras.set(nombre, v);
   }
