@@ -185,6 +185,9 @@
 .referenciaIcono { flex: none; opacity: .75; color: var(--rc-texto-secundario); }
 .referenciaTexto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rutaReferenciaTrabajo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; color: var(--rc-texto-tenue); }
+.rutaPaso { display: inline-flex; align-items: center; gap: 2px; }
+.rutaPaso + .rutaPaso { margin-inline-start: 2px; }
+.rutaPaso:last-child { color: var(--rc-texto-secundario); font-weight: var(--rc-fw-medio); }
 .referenciaNombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--rc-fs-cuerpo); font-weight: var(--rc-fw-semibold); color: var(--rc-texto); }
 .referenciaAccion { flex: none; min-height: 40px; }
 .confirmarQuitar { flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
