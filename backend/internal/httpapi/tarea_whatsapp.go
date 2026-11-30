@@ -31,7 +31,15 @@ func (a *API) handleTareaWhatsApp(w http.ResponseWriter, r *http.Request) {
 	}
 	var contacto string
 	avisoAsignacion := r.URL.Query().Get("para") == "asignacion"
-	if avisoAsignacion {
+	avisoRevision := r.URL.Query().Get("para") == "revision"
+	if avisoRevision {
+		// La persona asignada avisa a quien le asignó que ya entregó.
+		if t.AsignadoA != yo.ID || t.Estado != store.EstadoTareaHecha || t.AsignadorID == nil {
+			ResponderError(w, 409, "sin_entrega", "Solo puedes avisar sobre un trabajo que ya entregaste.")
+			return
+		}
+		contacto = *t.AsignadorID
+	} else if avisoAsignacion {
 		if !yo.EsAdmin {
 			ResponderError(w, 403, "sin_permiso", "Solo un administrador puede enviar un aviso de asignación.")
 			return
@@ -73,9 +81,29 @@ func (a *API) handleTareaWhatsApp(w http.ResponseWriter, r *http.Request) {
 		}
 		enlace += "?" + (url.Values{"text": {mensaje}}).Encode()
 	}
+	if avisoRevision && enlace != "" {
+		enlace += "?" + (url.Values{"text": {mensajeRevision(t)}}).Encode()
+	}
 	ResponderJSON(w, 200, map[string]any{
 		"url":        enlace,
 		"disponible": enlace != "",
 		"nombre":     nombre,
 	})
+}
+
+// mensajeRevision arma el aviso de entrega: "Ya entregué el video «Título», está listo para revisión."
+func mensajeRevision(t *store.Tarea) string {
+	que := "el trabajo"
+	if t.Tipo != nil && strings.Contains(strings.ToLower(t.Tipo.Nombre), "video") {
+		que = "el video"
+	}
+	titulo := strings.TrimSpace(t.Titulo)
+	cliente := ""
+	if t.Cliente != nil && strings.TrimSpace(t.Cliente.Nombre) != "" {
+		cliente = " de " + strings.TrimSpace(t.Cliente.Nombre)
+	}
+	if titulo == "" {
+		return "Ya entregué " + que + cliente + ", está listo para revisión."
+	}
+	return "Ya entregué " + que + " «" + titulo + "»" + cliente + ", está listo para revisión."
 }
