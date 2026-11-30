@@ -254,6 +254,7 @@ export function PaginaTrabajo({
               />
             </section>
           )}
+          {tarea && !editable && <ReferenciasDriveTrabajo tarea={tarea} panel />}
           {tarea && !editable && (
             <section className={styles.panel}>
               <h2>Datos del trabajo</h2>
@@ -303,7 +304,6 @@ export function PaginaTrabajo({
                 </Link>
               )}
               <RoadmapHistorial tarea={tarea} />
-              {!editable && <ReferenciasDriveTrabajo tarea={tarea} />}
               {(tarea.drive_referencias != null || !(tarea.drive_carpeta_id || tarea.drive_carpeta_url)) && (
                 <CarpetaDriveTarea tarea={tarea} onActualizada={setRespuesta} />
               )}
