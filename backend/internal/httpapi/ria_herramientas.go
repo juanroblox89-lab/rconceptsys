@@ -140,7 +140,13 @@ func (a *API) buscarClienteRIA(ctx context.Context, nombre string, activos bool)
 	if e != nil {
 		return nil, e
 	}
-	return buscarNombreRIA(c, nombre, func(c *store.Cliente) string { return c.Nombre })
+	cliente, err := buscarNombreRIA(c, nombre, func(c *store.Cliente) string { return c.Nombre })
+	if err == store.ErrNotFound {
+		if m := clientesMencionadosRIA(nombre, c); len(m) == 1 {
+			return m[0], nil
+		}
+	}
+	return cliente, err
 }
 
 func (a *API) buscarAsignadoRIA(ctx context.Context, p *store.Perfil, nombre string, soloPropia bool) (*store.Perfil, error) {
@@ -179,6 +185,12 @@ func (a *API) listarClientesHerramienta(ctx context.Context, p *store.Perfil, ra
 		filas = append(filas, map[string]any{"nombre": limpioRIA(c.Nombre, 80), "activo": c.Activo})
 		if len(filas) > limiteFilasRIA {
 			break
+		}
+	}
+	if len(filas) == 0 && q != "" {
+		// "los del tizón", "la villa": se busca por palabra distintiva del nombre.
+		for _, c := range clientesMencionadosRIA(f.Texto, clientes) {
+			filas = append(filas, map[string]any{"nombre": limpioRIA(c.Nombre, 80), "activo": c.Activo})
 		}
 	}
 	return filasRIA(filas), nil
