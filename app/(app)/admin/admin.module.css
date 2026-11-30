@@ -35,6 +35,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--rc-esp-14);
+  /* Las tablas pasan a tarjetas según el ancho real de la sección (con la barra lateral abierta
+     una ventana de 1100 px deja menos de 760 px y la tabla se desbordaba). */
+  container-type: inline-size;
 }
 
 .sectionTitle {
@@ -61,6 +64,17 @@
 }
 
 @media (max-width: 767px) {
+  .desktopTable {
+    display: none;
+  }
+  .mobileCards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--rc-esp-12);
+  }
+}
+
+@container (max-width: 760px) {
   .desktopTable {
     display: none;
   }
