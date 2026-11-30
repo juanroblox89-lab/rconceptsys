@@ -47,7 +47,7 @@ export default function LoginPage() {
           <h1 className={styles.title}>Iniciar sesión</h1>
         </div>
 
-        {error && <div className={styles.errorBanner}>{error}</div>}
+        {error && <div className={styles.errorBanner} role="alert">{error}</div>}
 
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.field}>
@@ -81,7 +81,7 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   className="rc-input"
                   placeholder="••••••••••"
-                  style={{ paddingRight: "36px" }}
+                  style={{ paddingRight: "44px" }}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -92,17 +92,16 @@ export default function LoginPage() {
                 aria-label={mostrarPassword ? "Ocultar contraseña" : "Ver contraseña"}
                 onClick={() => setMostrarPassword((v) => !v)}
               >
-                {mostrarPassword ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+                {mostrarPassword ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
               </button>
             </div>
           </div>
 
           <Boton
             type="submit"
-            variante="vidrio"
+            variante="primario"
             cargando={cargando}
-            envoltorioClassName="rc-escena-vidrio--bloque"
-            style={{ width: "100%", marginTop: "var(--rc-esp-4)" }}
+            className={styles.submitBtn}
           >
             Entrar al sistema
           </Boton>

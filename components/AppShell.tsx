@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [yo, setYo] = useState<Perfil | null>();
+  const [badgeTareas, setBadgeTareas] = useState(0);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -147,18 +148,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className={`${styles.rail} ${collapsed ? styles.railVisible : ""}`} data-rc-chrome="rail" aria-label="Accesos">
         <div className={styles.railGroup}>
           {itemsNavegacion(yo)
-            .map(({ title, href, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={`${styles.railButton} ${pathname === href ? styles.railActive : ""}`}
-                aria-label={title}
-                title={title}
-                aria-current={pathname === href ? "page" : undefined}
-              >
-                <Icon size={18} strokeWidth={1.75} />
-              </Link>
-            ))}
+            .map(({ id, title, href, icon: Icon }) => {
+              const active =
+                href === "/"
+                  ? pathname === "/"
+                  : href === "/asignaciones"
+                    ? pathname.startsWith("/asignaciones") || pathname.startsWith("/trabajos")
+                    : pathname.startsWith(href);
+              const mostrarBadge = id === "tareas" && badgeTareas > 0;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`${styles.railButton} ${active ? styles.railActive : ""}`}
+                  aria-label={mostrarBadge ? `${title} (${badgeTareas} pendientes)` : title}
+                  title={title}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon size={18} strokeWidth={1.75} />
+                  {mostrarBadge && <span className={styles.railBadge} aria-hidden="true">{badgeTareas}</span>}
+                </Link>
+              );
+            })}
         </div>
         {/* Mi perfil al pie también en el riel (F5). */}
         {!esCamarografo(yo) && <div className={`${styles.railGroup} ${styles.railPerfil}`}>
@@ -184,7 +195,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className={styles.sidebarPanel} aria-hidden={collapsed || undefined}>
           <div className={styles.sidebarInner}>
             <Sidebar
+              yo={yo}
+              perfilControlado
               open={mobileOpen}
+              onBadgeTareas={setBadgeTareas}
               onNavigate={() => {
                 // Desktop: la barra queda como está. Móvil: el drawer se cierra al elegir.
                 if (window.innerWidth < 768) setMobileOpen(false);
@@ -211,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <PanelLeftOpen size={18} strokeWidth={1.75} />
             </button>
-            <Link href="/" aria-label="Ir al inicio">
+            <Link href="/" className={styles.brandLink} aria-label="Ir al inicio">
               <Logo size={16} className={styles.mobileTitle} />
             </Link>
           </div>

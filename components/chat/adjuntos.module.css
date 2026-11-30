@@ -593,6 +593,12 @@
   white-space: nowrap;
 }
 
+@media (max-width: 767px) {
+  .tarjetaBoton {
+    min-height: 40px;
+  }
+}
+
 a.tarjeta:hover {
   box-shadow: var(--rc-elev-relieve-md);
 }

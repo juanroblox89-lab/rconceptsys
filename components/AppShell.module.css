@@ -80,6 +80,12 @@
   color: var(--rc-gris-900);
 }
 
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 /* Overlay móvil */
 .overlay {
   position: fixed;
@@ -211,6 +217,18 @@
 }
 
 @media (max-width: 767px) {
+  .pill {
+    height: 44px;
+    padding: 0 var(--rc-esp-12) 0 var(--rc-esp-4);
+  }
+
+  .menuButton {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
   .sidebarHidden {
     display: contents;
   }
@@ -283,6 +301,7 @@
 }
 
 .railButton {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
@@ -292,7 +311,27 @@
   background: none;
   color: var(--rc-icono);
   cursor: pointer;
-  transition: all var(--rc-transicion);
+  transition: box-shadow var(--rc-transicion), color var(--rc-transicion), background-color var(--rc-transicion);
+}
+
+.railBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--rc-radio-pildora);
+  background: var(--rc-acento-solido);
+  color: var(--rc-acento-sobre);
+  font-size: 10px;
+  font-weight: var(--rc-fw-bold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  border: 1.5px solid var(--rc-superficie);
 }
 
 .railButton:hover {

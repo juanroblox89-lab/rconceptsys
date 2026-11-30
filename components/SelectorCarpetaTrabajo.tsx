@@ -121,7 +121,7 @@ export function SelectorCarpetaTrabajo({ clienteId, valor, onChange, deshabilita
   const bloqueado = deshabilitado || abriendo !== null;
   return <section className={styles.referenciasTrabajo} aria-labelledby={titulo}>
     <div className={styles.referenciasCabecera}>
-      <strong id={titulo}>Referencias de Drive</strong>
+      <strong id={titulo} className="rc-campo-etiqueta">Referencias de Drive</strong>
       <span className={styles.ayuda} aria-live="polite">{valor.length} de {MAX_REFERENCIAS_TRABAJO}</span>
     </div>
     {valor.length ? <ul className={styles.referencias}>

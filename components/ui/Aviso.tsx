@@ -1,13 +1,21 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, Check, Info, X } from "lucide-react";
 
 export type TipoAviso = "exito" | "info" | "advertencia" | "error";
+
+export interface AccionAviso {
+  etiqueta: string;
+  onClick: () => void | Promise<void>;
+}
 
 export interface AvisoProps {
   tipo?: TipoAviso;
   titulo: React.ReactNode;
   texto?: React.ReactNode;
+  accion?: AccionAviso;
+  saliendo?: boolean;
   onCerrar?: () => void;
   className?: string;
   envoltorioClassName?: string;
@@ -15,30 +23,26 @@ export interface AvisoProps {
 
 const CONFIG_AVISOS: Record<
   TipoAviso,
-  { mancha: string; claseToast: string; icono: string; role: "status" | "alert" }
+  { claseToast: string; Icono: React.ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean }>; role: "status" | "alert" }
 > = {
   exito: {
-    mancha: "rc-mancha--verde",
     claseToast: "rc-toast--exito",
-    icono: "#rc-ico-check-v2",
+    Icono: Check,
     role: "status",
   },
   info: {
-    mancha: "rc-mancha--azul",
     claseToast: "rc-toast--info",
-    icono: "#rc-ico-info-v2",
+    Icono: Info,
     role: "status",
   },
   advertencia: {
-    mancha: "rc-mancha--ambar",
     claseToast: "rc-toast--advertencia",
-    icono: "#rc-ico-alerta-v2",
+    Icono: AlertTriangle,
     role: "alert",
   },
   error: {
-    mancha: "rc-mancha--rojo",
     claseToast: "rc-toast--error",
-    icono: "#rc-ico-cerrar-v2",
+    Icono: AlertCircle,
     role: "alert",
   },
 };
@@ -47,38 +51,49 @@ export function Aviso({
   tipo = "info",
   titulo,
   texto,
+  accion,
+  saliendo = false,
   onCerrar,
   className = "",
   envoltorioClassName = "",
 }: AvisoProps) {
   const cfg = CONFIG_AVISOS[tipo];
+  const Icono = cfg.Icono;
 
   return (
-    <div className={`rc-escena-vidrio rc-escena-vidrio--bloque ${envoltorioClassName}`.trim()}>
-      <span className={`rc-mancha ${cfg.mancha}`} aria-hidden="true" />
-      <div className={`rc-toast ${cfg.claseToast} rc-vidrio ${className}`.trim()} role={cfg.role}>
-        <span className="rc-toast__icono">
-          <svg className="rc-icono rc-icono--sm" aria-hidden="true">
-            <use href={cfg.icono} />
-          </svg>
-        </span>
-        <div className="rc-toast__contenido">
-          <span className="rc-toast__titulo">{titulo}</span>
-          {texto && <span className="rc-toast__texto">{texto}</span>}
-        </div>
-        {onCerrar && (
-          <button
-            type="button"
-            className="rc-toast__cerrar"
-            aria-label="Cerrar aviso"
-            onClick={onCerrar}
-          >
-            <svg className="rc-icono rc-icono--sm" aria-hidden="true">
-              <use href="#rc-ico-cerrar-v2" />
-            </svg>
-          </button>
-        )}
+    <div
+      className={`rc-toast ${cfg.claseToast} ${saliendo ? "rc-toast--saliendo" : ""} ${envoltorioClassName} ${className}`.trim()}
+      role={cfg.role}
+    >
+      <span className="rc-toast__icono" aria-hidden="true">
+        <Icono size={13} strokeWidth={1.75} aria-hidden={true} />
+      </span>
+      <div className="rc-toast__contenido">
+        <span className="rc-toast__titulo">{titulo}</span>
+        {texto && <span className="rc-toast__texto">{texto}</span>}
       </div>
+      {accion && (
+        <button
+          type="button"
+          className="rc-toast__accion"
+          onClick={() => {
+            void accion.onClick();
+            onCerrar?.();
+          }}
+        >
+          {accion.etiqueta}
+        </button>
+      )}
+      {onCerrar && (
+        <button
+          type="button"
+          className="rc-toast__cerrar"
+          aria-label="Cerrar aviso"
+          onClick={onCerrar}
+        >
+          <X size={16} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
@@ -91,11 +106,13 @@ export interface AvisoItem {
   tipo: TipoAviso;
   titulo: React.ReactNode;
   texto?: React.ReactNode;
+  accion?: AccionAviso;
   duracionMs?: number;
+  saliendo?: boolean;
 }
 
 interface ContextoAvisosType {
-  mostrarAviso: (aviso: Omit<AvisoItem, "id">) => string;
+  mostrarAviso: (aviso: Omit<AvisoItem, "id" | "saliendo">) => string;
   cerrarAviso: (id: string) => void;
 }
 
@@ -103,27 +120,61 @@ const ContextoAvisos = createContext<ContextoAvisosType | null>(null);
 
 export function ProveedorAvisos({ children }: { children: React.ReactNode }) {
   const [avisos, setAvisos] = useState<AvisoItem[]>([]);
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  const cerrarAviso = useCallback((id: string) => {
-    setAvisos((prev) => prev.filter((a) => a.id !== id));
+  const limpiarTimer = useCallback((id: string) => {
+    const t = timersRef.current.get(id);
+    if (t) {
+      clearTimeout(t);
+      timersRef.current.delete(id);
+    }
+  }, []);
+
+  const cerrarAviso = useCallback(
+    (id: string) => {
+      limpiarTimer(id);
+      const reducido =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reducido) {
+        setAvisos((prev) => prev.filter((a) => a.id !== id));
+        return;
+      }
+      setAvisos((prev) => prev.map((a) => (a.id === id ? { ...a, saliendo: true } : a)));
+      const salidaTimer = setTimeout(() => {
+        timersRef.current.delete(`${id}:out`);
+        setAvisos((prev) => prev.filter((a) => a.id !== id));
+      }, 160);
+      timersRef.current.set(`${id}:out`, salidaTimer);
+    },
+    [limpiarTimer],
+  );
+
+  useEffect(() => {
+    const mapa = timersRef.current;
+    return () => {
+      for (const t of mapa.values()) clearTimeout(t);
+      mapa.clear();
+    };
   }, []);
 
   const mostrarAviso = useCallback(
-    ({ tipo, titulo, texto, duracionMs = 4000 }: Omit<AvisoItem, "id">) => {
+    ({ tipo, titulo, texto, accion, duracionMs = accion ? 6000 : 4000 }: Omit<AvisoItem, "id" | "saliendo">) => {
       const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      const nuevo: AvisoItem = { id, tipo, titulo, texto, duracionMs };
+      const nuevo: AvisoItem = { id, tipo, titulo, texto, accion, duracionMs };
 
       setAvisos((prev) => [...prev, nuevo]);
 
       if (duracionMs > 0) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           cerrarAviso(id);
         }, duracionMs);
+        timersRef.current.set(id, timer);
       }
 
       return id;
     },
-    [cerrarAviso]
+    [cerrarAviso],
   );
 
   return (
@@ -141,6 +192,8 @@ export function ProveedorAvisos({ children }: { children: React.ReactNode }) {
                 tipo={item.tipo}
                 titulo={item.titulo}
                 texto={item.texto}
+                accion={item.accion}
+                saliendo={item.saliendo}
                 onCerrar={() => cerrarAviso(item.id)}
               />
             </div>
@@ -156,7 +209,7 @@ export function useAviso() {
   if (!ctx) {
     // Si se usa fuera del proveedor, fallback seguro en consola
     return {
-      mostrarAviso: (aviso: Omit<AvisoItem, "id">) => {
+      mostrarAviso: (aviso: Omit<AvisoItem, "id" | "saliendo">) => {
         console.warn("useAviso usado fuera de ProveedorAvisos:", aviso);
         return "";
       },

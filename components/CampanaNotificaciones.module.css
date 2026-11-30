@@ -1,8 +1,8 @@
 .raiz { position: relative; flex: none; z-index: calc(var(--rc-z-pill) + 2); }
-.boton { width: 38px; height: 38px; display: grid; place-items: center; position: relative; border: 1px solid transparent; border-radius: var(--rc-radio-pildora); color: var(--rc-icono); background: var(--rc-superficie); cursor: pointer; box-shadow: var(--rc-elev-relieve-sm); transition: box-shadow var(--rc-transicion), color var(--rc-transicion); }
+.boton { width: 40px; height: 40px; min-width: 40px; min-height: 40px; display: grid; place-items: center; position: relative; border: 1px solid transparent; border-radius: var(--rc-radio-pildora); color: var(--rc-icono); background: var(--rc-superficie); cursor: pointer; box-shadow: var(--rc-elev-relieve-sm); transition: box-shadow var(--rc-transicion), color var(--rc-transicion); }
 .boton:hover { color: var(--rc-gris-900); }
 .boton:active { box-shadow: var(--rc-elev-hundido-sm); }
-.punto { position: absolute; right: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--rc-azul-texto); }
+.punto { position: absolute; right: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--rc-acento-solido); }
 
 .panel {
   position: absolute; top: calc(100% + 8px); right: 0;
@@ -75,15 +75,17 @@
 .lista {
   list-style: none; margin: 0; padding: 0;
   max-height: min(56dvh, 440px); overflow-y: auto; overscroll-behavior: contain;
+  mask-image: linear-gradient(to bottom, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 92%, transparent 100%);
 }
 .lista li + li { border-top: 1px solid var(--rc-gris-100); }
 
-.lista li[data-tono="peligro"] { --notif-color: var(--rc-rojo-texto); --notif-bg: var(--rc-rojo-suave); }
-.lista li[data-tono="aviso"] { --notif-color: var(--rc-naranja-texto, var(--rc-ambar-texto)); --notif-bg: var(--rc-naranja-suave, var(--rc-ambar-suave)); }
-.lista li[data-tono="exito"] { --notif-color: var(--rc-verde-texto); --notif-bg: var(--rc-verde-suave); }
-.lista li[data-tono="ria"] { --notif-color: light-dark(#6d3fd6, #c4a6ff); --notif-bg: light-dark(#f2ecff, #2f234a); }
-.lista li[data-tono="chat"] { --notif-color: var(--rc-azul-texto); --notif-bg: var(--rc-azul-suave); }
-.lista li[data-tono="acento"] { --notif-color: var(--rc-azul-texto); --notif-bg: var(--rc-azul-suave); }
+.lista li[data-tono="peligro"] { --notif-color: var(--rc-peligro-texto); --notif-bg: var(--rc-peligro-suave); }
+.lista li[data-tono="aviso"] { --notif-color: var(--rc-aviso-texto); --notif-bg: var(--rc-aviso-suave); }
+.lista li[data-tono="exito"] { --notif-color: var(--rc-exito-texto); --notif-bg: var(--rc-exito-suave); }
+.lista li[data-tono="ria"] { --notif-color: var(--rc-ria-texto); --notif-bg: var(--rc-ria-suave); }
+.lista li[data-tono="chat"] { --notif-color: var(--rc-acento-texto); --notif-bg: var(--rc-acento-suave); }
+.lista li[data-tono="acento"] { --notif-color: var(--rc-acento-texto); --notif-bg: var(--rc-acento-suave); }
 
 .item {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px;
@@ -113,7 +115,12 @@
 
 @keyframes entrada { from { opacity: .45; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
-@media (max-width: 767px) { .raiz.barra { display: none; } }
+@media (max-width: 767px) {
+  .raiz.barra { display: none; }
+  .marcarTodo { min-height: 40px; }
+  .engranaje { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .pestana { min-height: 40px; }
+}
 @media (min-width: 768px) {
   .raiz { position: relative; top: auto; right: auto; }
   .boton { width: 36px; height: 36px; }
@@ -137,11 +144,7 @@
 :global(html[data-rc-tema="glass"]) .lista li + li { border-color: var(--rc-glass-borde-flotante); }
 :global(html[data-rc-tema="glass"]) .pestanas { background: var(--rc-superficie-hundida); }
 :global(html[data-rc-tema="glass"]) .pestana[aria-selected="true"] {
-  background: var(--rc-azul-fondo); color: var(--rc-azul-texto);
-}
-:global(html[data-rc-tema="glass"]) .lista li[data-tono="ria"] {
-  --notif-color: light-dark(#4e26a8, #e0ccff);
-  --notif-bg: color-mix(in srgb, #9b6bff 20%, var(--rc-glass-campo));
+  background: var(--rc-acento-suave); color: var(--rc-acento-texto);
 }
 @media (min-width: 768px) {
   :global(html[data-rc-tema="glass"]) .panel { z-index: var(--rc-z-sheet); }

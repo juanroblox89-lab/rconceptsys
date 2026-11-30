@@ -33,66 +33,52 @@
 }
 
 .botonFiltros {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rc-esp-6);
-  height: 32px;
-  padding: 0 var(--rc-esp-12);
   flex: none;
-  border: 1px solid var(--rc-gris-100);
-  border-radius: var(--rc-radio-sm);
-  background: var(--rc-superficie);
-  color: var(--rc-gris-900);
-  font-family: inherit;
-  font-size: var(--rc-fs-etiqueta);
-  font-weight: var(--rc-fw-medio);
-  cursor: pointer;
 }
 
-.filtros {
-  display: none;
-  gap: var(--rc-esp-8);
-  align-items: flex-end;
-  flex-wrap: wrap;
-  padding: var(--rc-esp-8);
-  border-radius: var(--rc-radio-md);
-  background: var(--rc-superficie);
+.filtrosAcordeon {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 200ms var(--rc-curva), opacity 180ms var(--rc-curva);
+}
+
+.filtrosAcordeon > .filtros {
+  overflow: hidden;
+  min-height: 0;
+  padding-block: 0;
+  box-shadow: none;
+}
+
+.filtrosAcordeonAbierto {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.filtrosAcordeonAbierto > .filtros {
+  padding: var(--rc-esp-10);
   box-shadow: var(--rc-elev-relieve-sm);
 }
 
-.filtrosAbiertos {
+.filtros {
   display: flex;
+  gap: var(--rc-esp-8);
+  align-items: flex-end;
+  flex-wrap: wrap;
+  border-radius: var(--rc-radio-md);
+  background: var(--rc-superficie);
 }
 
 .campo {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: 1 1 130px;
+  gap: 4px;
+  flex: 1 1 140px;
   min-width: 0;
 }
 
-.campoEtiqueta {
-  font-size: var(--rc-fs-micro);
-  color: var(--rc-texto-tenue);
-}
-
-.campo select,
-.campo input {
-  height: 36px;
-  padding: 0 var(--rc-esp-10);
-  border: 1px solid transparent;
-  border-radius: var(--rc-radio-sm);
-  background: var(--rc-superficie);
-  box-shadow: var(--rc-elev-hundido-sm);
-  font-family: inherit;
-  font-size: var(--rc-fs-secundario);
-  color: var(--rc-gris-900);
-  width: 100%;
-}
-
 .limpiar {
-  height: 32px;
+  min-height: 40px;
   padding: 0 var(--rc-esp-10);
   border: none;
   border-radius: var(--rc-radio-sm);
@@ -238,20 +224,30 @@
     padding: var(--rc-esp-16);
   }
 
-  .filtros {
-    display: flex;
+  .filtrosAcordeon {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .filtrosAcordeon > .filtros {
+    overflow: visible;
+    padding: 0;
     background: none;
     box-shadow: none;
-    padding: 0;
-    gap: var(--rc-esp-8);
   }
 
   .campo {
-    flex: 0 1 170px;
+    flex: 1 1 150px;
   }
 
   .botonFiltros {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filtrosAcordeon {
+    transition: none;
   }
 }
 

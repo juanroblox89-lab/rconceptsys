@@ -48,24 +48,30 @@
 .campo {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  flex: 0 1 auto;
+}
+
+.filaCampos > .campo {
   flex: 1 1 160px;
 }
 
 .campo > span {
-  font-size: var(--rc-fs-micro);
-  color: var(--rc-texto-tenue);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--rc-fw-semibold);
+  color: var(--rc-texto);
 }
 
 .campo input,
 .campo select,
 .campo textarea {
-  min-height: 36px;
+  min-height: 40px;
   padding: var(--rc-esp-6) var(--rc-esp-10);
-  border: 1px solid transparent;
+  border: 1px solid var(--rc-borde);
   border-radius: var(--rc-radio-sm);
-  background: var(--rc-superficie);
+  background: var(--rc-superficie-clara);
   box-shadow: var(--rc-elev-hundido-sm);
   font-family: inherit;
   font-size: var(--rc-fs-secundario);
@@ -607,6 +613,21 @@
 
   .bloque {
     padding: var(--rc-esp-10);
+  }
+
+  .campo input,
+  .campo select,
+  .campo textarea,
+  .enlaceNuevo input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .miniBoton {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
   }
 }
 

@@ -35,20 +35,19 @@ export function Interruptor({
   };
 
   return (
-    <div className="rc-escena-vidrio">
-      <span className="rc-mancha rc-mancha--azul" aria-hidden="true" />
-      <button
-        id={id}
-        type="button"
-        className={`rc-switch ${className}`.trim()}
-        role="switch"
-        aria-checked={activo}
-        aria-label={etiqueta}
-        disabled={disabled}
-        onClick={handleToggle}
-      >
-        <span className="rc-switch__perilla rc-vidrio" />
-      </button>
-    </div>
+    <button
+      id={id}
+      type="button"
+      className={`rc-switch ${className}`.trim()}
+      role="switch"
+      aria-checked={activo}
+      aria-label={etiqueta}
+      disabled={disabled}
+      onClick={handleToggle}
+    >
+      <span className="rc-switch__riel" aria-hidden="true">
+        <span className="rc-switch__perilla" />
+      </span>
+    </button>
   );
 }

@@ -12,7 +12,9 @@ import { agruparMensajes, citaVisible, accionesConservacion } from "@/lib/chat-u
 import { Avatar } from "@/components/ui/Avatar";
 import { useAviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/Boton";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { Modal } from "@/components/ui/Modal";
+import { claveVisualRol } from "@/lib/roles-estilo";
 import { EquipoBarra } from "@/components/EquipoBarra";
 import { useCambiosSinGuardar } from "@/components/CambiosSinGuardar";
 import { AdjuntoVista } from "@/components/chat/AdjuntoVista";
@@ -589,14 +591,16 @@ export default function ChatPage() {
             aria-controls="barra-equipo"
             aria-expanded={barraAbierta}
           >
-            <Info size={16} strokeWidth={1.85} />
+            <Info size={18} strokeWidth={1.75} />
           </button>
         </header>
 
         <div className={styles.messageList} ref={scrollRef} onScroll={handleScroll}>
           {cargando && (
-            <div style={{ textAlign: "center", padding: "2rem", color: "var(--rc-texto-secundario)" }}>
-              Cargando mensajes...
+            <div className={styles.cargaEsqueleto} role="status" aria-label="Cargando mensajes">
+              <div className={styles.cargaBurbuja}><Esqueleto filas={2} /></div>
+              <div className={`${styles.cargaBurbuja} ${styles.cargaBurbujaPropia}`}><Esqueleto filas={1} /></div>
+              <div className={styles.cargaBurbuja}><Esqueleto filas={2} /></div>
             </div>
           )}
 
@@ -628,7 +632,7 @@ export default function ChatPage() {
                       <span
                         key={rol.id}
                         className={styles.roleChip}
-                        style={{ color: rol.color, borderColor: rol.color }}
+                        data-rol={claveVisualRol(rol)}
                       >
                         {rol.nombre}
                       </span>
@@ -878,21 +882,15 @@ export default function ChatPage() {
                 onGrabando={setGrabando}
               />
             </div>
-            <div className="rc-escena-vidrio">
-              <span className="rc-mancha rc-mancha--azul" aria-hidden="true" />
-              <button
-                type="submit"
-                disabled={!yo || grabando || (comandoRIA === null ? (!cuerpo.trim() && !pendientes.some((p) => p.estado === "listo")) || enviando : riaActiva)}
-                className="rc-btn-enviar rc-vidrio rc-vidrio--azul"
-                data-rc-compositor-boton
-                aria-label="Enviar mensaje"
-                style={{
-                  cursor: cuerpo.trim() || hayPendientes ? "pointer" : "default",
-                }}
-              >
-                <Send size={15} strokeWidth={1.75} color="var(--rc-azul-texto)" />
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={!yo || grabando || (comandoRIA === null ? (!cuerpo.trim() && !pendientes.some((p) => p.estado === "listo")) || enviando : riaActiva)}
+              className={styles.enviarBoton}
+              data-rc-compositor-boton
+              aria-label="Enviar mensaje"
+            >
+              <Send size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </form>
         </div>
       </div>

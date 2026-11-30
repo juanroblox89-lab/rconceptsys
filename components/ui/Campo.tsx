@@ -96,7 +96,7 @@ export const Campo = forwardRef<
   return (
     <div className={`rc-campo-item ${contenedorClassName}`.trim()}>
       {etiqueta && (
-        <label htmlFor={id} className="rc-subtitulo">
+        <label htmlFor={id} className="rc-campo-etiqueta">
           {etiqueta}
         </label>
       )}

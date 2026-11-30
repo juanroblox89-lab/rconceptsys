@@ -5,7 +5,7 @@ import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Camera, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { usePerfilActual } from "./AppShell";
 import type { Cliente, FichaClienteDatos } from "@/lib/types";
@@ -68,16 +68,40 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
     return () => { vigente = false; };
   }, [id, intento]);
 
+  // Atajo N para asignar trabajo desde la ficha del cliente (fuera de campos/modales)
+  useEffect(() => {
+    if (!puedeEditar || !cliente || verEditor || eliminar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "n") return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true']"))) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      e.preventDefault();
+      router.push(`/trabajos/nuevo?desde=cliente-${cliente.id}&cliente=${cliente.id}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [puedeEditar, cliente, verEditor, eliminar, router]);
+
   if ((editar || id === undefined) && perfil === undefined) return <Esqueleto filas={5} />;
   if (id === undefined && !puedeEditar) return <section className={styles.pagina}><h1>Nuevo cliente</h1><p>Solo los administradores pueden crear clientes.</p><Link className="rc-btn rc-btn--secundario rc-btn--sm" href={lista}>Volver a clientes</Link></section>;
   return <section className={`${styles.pagina} ${styles.paginaDetalle}`}>
-    <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.enlace}`} href={verEditor ? ficha : lista}><ArrowLeft size={16} aria-hidden="true" />{verEditor && cliente ? "Volver a la ficha" : "Volver a clientes"}</Link>
+    <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.enlace}`} href={verEditor ? ficha : lista}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />{verEditor && cliente ? "Volver a la ficha" : "Volver a clientes"}</Link>
     <header className={styles.cabecera}>
       <div className={styles.identidad}>{cliente && !verEditor && <FotoCliente cliente={cliente} grande />}<div>
         <h1>{id === undefined ? "Nuevo cliente" : verEditor ? "Editar cliente" : cliente?.nombre ?? "Cliente"}</h1>
         {cliente && <p>{verEditor ? cliente.nombre : cliente.activo ? "Cliente activo" : "Cliente inactivo"}</p>}
       </div></div>
-      {puedeEditar && cliente && !verEditor && <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} href={`/clientes/${cliente.id}/editar${desde}`}><Pencil size={15} aria-hidden="true" /> Editar</Link>}
+      {puedeEditar && cliente && !verEditor && (
+        <div className={styles.acciones}>
+          <Link className={`rc-btn rc-btn--primario rc-btn--sm ${styles.abrir}`} href={`/trabajos/nuevo?desde=cliente-${cliente.id}&cliente=${cliente.id}`}>
+            <Plus size={15} strokeWidth={1.75} aria-hidden="true" /> Asignar trabajo
+          </Link>
+          <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} href={`/clientes/${cliente.id}/editar${desde}`}>
+            <Pencil size={15} strokeWidth={1.75} aria-hidden="true" /> Editar
+          </Link>
+        </div>
+      )}
     </header>
     {editar && !puedeEditar && <p className={styles.ayuda}>Ficha de solo lectura.</p>}
     {typeof respuesta === "string" ? <div className={styles.panel}><p role="alert" className={styles.error}>{respuesta}</p><Boton variante="secundario" onClick={() => { setRespuesta(null); setIntento(n => n + 1); }}>Reintentar</Boton></div> :
@@ -87,8 +111,8 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
           <h2>Negocio, notas y referencias</h2>
           {dato.cliente.descripcion && <p className={styles.textoLargo}>{dato.cliente.descripcion}</p>}
           <p className={styles.textoLargo}>{dato.cliente.notas || "Sin notas."}</p>
-          {Boolean(dato.cliente.redes?.length) && <ul className={styles.publicaciones}>{dato.cliente.redes?.map(url => <li key={url}><EnlaceExterno className={styles.publicacion} href={url}>{url}<ExternalLink size={15} aria-hidden="true" /></EnlaceExterno></li>)}</ul>}
-          <div className={styles.acciones}>
+          {Boolean(dato.cliente.redes?.length) && <ul className={styles.publicaciones}>{dato.cliente.redes?.map(url => <li key={url}><EnlaceExterno className={styles.publicacion} href={url} title={url}><span>{url}</span><ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" /></EnlaceExterno></li>)}</ul>}
+          <div className={styles.accionesDrive}>
             {referenciasDe(dato.cliente).map(r => <EnlaceCliente key={r.id} href={r.url} ruta={r.ruta}>{r.nombre}</EnlaceCliente>)}
             <EnlaceCliente href={dato.cliente.drive_url}>{dato.cliente.drive_carpeta_id ? "Carpeta del cliente" : "Referencia anterior"}</EnlaceCliente>
             {dato.cliente.material_carpeta_id && <EnlaceCliente href={`https://drive.google.com/drive/folders/${encodeURIComponent(dato.cliente.material_carpeta_id)}`}>Material del lugar</EnlaceCliente>}
@@ -96,15 +120,19 @@ export function PaginaCliente({ id, editar = false, admin = false }: { id?: numb
           </div>
         </section>
         <section className={styles.panel}>
-          <h2>Estadísticas</h2>
+          <div className={styles.estadisticasCabecera}>
+            <h2>Estadísticas</h2>
+            <span className={styles.ayuda}>
+              Última entrega: {dato.estadisticas.ultima_entrega ? fechaTrabajo(dato.estadisticas.ultima_entrega) : "Sin entregas"}
+            </span>
+          </div>
           <dl className={styles.estadisticasCliente}>
             <div><dt>Trabajos totales</dt><dd>{dato.estadisticas.total}</dd></div>
             <div><dt>Activos</dt><dd>{dato.estadisticas.activos}</dd></div>
             <div><dt>Entregados</dt><dd>{dato.estadisticas.entregados}</dd></div>
             <div><dt>Por revisar</dt><dd>{dato.estadisticas.por_revisar}</dd></div>
-            <div><dt>Aprobados</dt><dd>{dato.estadisticas.aprobados}</dd></div>
+            <div><dt>Aceptados</dt><dd>{dato.estadisticas.aprobados}</dd></div>
             <div><dt>Cancelados</dt><dd>{dato.estadisticas.cancelados}</dd></div>
-            <div><dt>Última entrega</dt><dd>{dato.estadisticas.ultima_entrega ? fechaTrabajo(dato.estadisticas.ultima_entrega) : "Sin entregas"}</dd></div>
           </dl>
         </section>
         <section className={styles.panel} aria-label="Publicaciones"><h2>Publicaciones</h2>
@@ -197,7 +225,7 @@ function EditorCliente({ cliente, onCerrar, onGuardar }: { cliente?: Cliente; on
     <Campo etiqueta="Nombre" required maxLength={80} value={nombre} onChange={e => setNombre(e.target.value)} />
     <div className={styles.fotoEditor}>
       {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:), next/image no aplica */}
-      {vistaPrevia ? <img className={styles.fotoPrevia} src={vistaPrevia} alt="Foto elegida" /> : base ? <FotoCliente cliente={base} grande /> : <span className={styles.fotoVacia} aria-hidden="true"><Camera size={22} strokeWidth={1.6} /></span>}
+      {vistaPrevia ? <img className={styles.fotoPrevia} src={vistaPrevia} alt="Foto elegida" /> : base ? <FotoCliente cliente={base} grande /> : <span className={styles.fotoVacia} aria-hidden="true"><Camera size={22} strokeWidth={1.75} /></span>}
       <div className={styles.fotoTexto}>
         <span className={styles.fotoTitulo}>Foto de perfil</span>
         <span className={styles.ayuda}>{foto ? foto.name : "JPEG, PNG o WebP de hasta 8 MB. Se recorta al centro y se comprime."}</span>

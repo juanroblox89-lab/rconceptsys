@@ -63,16 +63,73 @@ export function PublicacionesTrabajo({ tarea, editable, onGuardado }: { tarea: T
   </section>;
 }
 
-export function BotonArchivoTrabajo({ tarea, admin, onCambio }: { tarea: Tarea; admin: boolean; onCambio(archivado: boolean): void }) {
+export function BotonArchivoTrabajo({
+  tarea,
+  admin,
+  onCambio,
+  onDeshacer,
+}: {
+  tarea: Tarea;
+  admin: boolean;
+  onCambio(archivado: boolean): void;
+  onDeshacer?: () => void;
+}) {
   const { mostrarAviso } = useAviso();
-  const [ocupado,setOcupado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
   if (!(tarea.estado === "aceptada" || tarea.estado === "hecha" || (admin && tarea.estado === "cancelada"))) return null;
   const archivado = Boolean(admin ? tarea.archivado_en : tarea.archivado_asignado_en);
   const Icon = archivado ? ArchiveRestore : Archive;
-  return <Boton variante="secundario" tamano="sm" cargando={ocupado} onClick={async () => {
-    setOcupado(true);
-    try { await api.archivarTarea(tarea.id, !archivado); onCambio(!archivado); }
-    catch(e) { mostrarAviso({ tipo: "error", titulo: "No pudimos cambiar el archivo", texto: e instanceof Error ? e.message : undefined }); }
-    finally { setOcupado(false); }
-  }}><Icon size={15} aria-hidden="true" />{archivado ? "Desarchivar" : "Archivar"}</Boton>;
+  return (
+    <Boton
+      variante="secundario"
+      tamano="sm"
+      cargando={ocupado}
+      onClick={async () => {
+        setOcupado(true);
+        try {
+          const destino = !archivado;
+          await api.archivarTarea(tarea.id, destino);
+          onCambio(destino);
+          if (destino) {
+            mostrarAviso({
+              tipo: "info",
+              titulo: "Trabajo archivado",
+              texto: tarea.titulo,
+              duracionMs: 6000,
+              accion: {
+                etiqueta: "Deshacer",
+                onClick: async () => {
+                  try {
+                    await api.archivarTarea(tarea.id, false);
+                    if (onDeshacer) onDeshacer();
+                    else onCambio(false);
+                    mostrarAviso({ tipo: "exito", titulo: "Trabajo restaurado", texto: tarea.titulo });
+                  } catch (e) {
+                    mostrarAviso({
+                      tipo: "error",
+                      titulo: "No pudimos deshacer el archivo",
+                      texto: e instanceof Error ? e.message : undefined,
+                    });
+                  }
+                },
+              },
+            });
+          } else {
+            mostrarAviso({ tipo: "exito", titulo: "Trabajo restaurado", texto: tarea.titulo });
+          }
+        } catch (e) {
+          mostrarAviso({
+            tipo: "error",
+            titulo: "No pudimos cambiar el archivo",
+            texto: e instanceof Error ? e.message : undefined,
+          });
+        } finally {
+          setOcupado(false);
+        }
+      }}
+    >
+      <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+      {archivado ? "Desarchivar" : "Archivar"}
+    </Boton>
+  );
 }

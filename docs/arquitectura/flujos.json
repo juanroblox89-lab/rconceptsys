@@ -23,7 +23,7 @@
         {
           "orden": 4,
           "archivo_funcion": "lib/fecha-entrega.ts:fechaEntrega",
-          "descripcion": "Etiqueta de Bogotá y vencimiento por instante en tarjetas, bandeja y Trabajos."
+          "descripcion": "Etiqueta de Bogotá con espacio indivisible en a. m./p. m., niveles de urgencia (vencida, hoy, manana, normal) y vencimiento por instante en tarjetas, bandeja y Trabajos."
         },
         {
           "orden": 5,
@@ -787,7 +787,7 @@
         {
           "orden": 1,
           "archivo_funcion": "components/FilaTrabajo.tsx:FilaTrabajo",
-          "descripcion": "Abrir dirige a /trabajos/[id]; se conserva el origen para volver."
+          "descripcion": "Usa glosario único (Pendiente, Por revisar, Por corregir, Aceptada, Cancelada), píldora independiente de urgencia, acceso rápido a Drive y Abrir hacia /trabajos/[id]."
         },
         {
           "orden": 2,
@@ -797,20 +797,30 @@
         {
           "orden": 3,
           "archivo_funcion": "components/PaginaTrabajo.tsx:PaginaTrabajo",
-          "descripcion": "Muestra datos, guion de solo lectura con expansión y copia, estado e historial. Pendientes y devueltos se editan con el formulario compartido; el admin puede avisar manualmente por WhatsApp."
+          "descripcion": "Muestra datos, guion, estado e historial. Permite entregar directo al asignado (ModalEntregarTrabajo, atajo E) y aceptar/rechazar directo al admin (ModalesRevisionTrabajo, atajos A/R) con toasts."
         },
         {
           "orden": 4,
+          "archivo_funcion": "components/ModalEntregarTrabajo.tsx:ModalEntregarTrabajo",
+          "descripcion": "Modal compartido de entrega (Por Drive, Por WhatsApp, enlaces, minutos y nota) usado en Mis tareas y /trabajos/[id]."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "components/ModalesRevisionTrabajo.tsx:ModalAceptarTrabajo",
+          "descripcion": "Modales compartidos de aceptación y devolución por corregir usados en Bandeja por revisar y /trabajos/[id]."
+        },
+        {
+          "orden": 6,
           "archivo_funcion": "components/RoadmapHistorial.tsx:RoadmapHistorial",
           "descripcion": "Renderiza Historial y entregas como roadmap cronológico con fecha y hora (America/Bogota), nodos y flechas, hasta cuatro entregables Drive, notas, motivos y adjuntos."
         },
         {
-          "orden": 5,
+          "orden": 7,
           "archivo_funcion": "backend/internal/httpapi/flujo.go:handleAdminPatchTarea",
           "descripcion": "PATCH de los campos modificados, incluido guion (si se omite, no cambia; si queda vacío, se borra), y notificación deduplicada 'Pedido actualizado' al asignado (si es distinto del actor) apuntando al detalle del trabajo."
         },
         {
-          "orden": 6,
+          "orden": 8,
           "archivo_funcion": "backend/internal/httpapi/handlers.go:handleAdminPostTareaCancelar",
           "descripcion": "POST de cancelación tras confirmación."
         }
@@ -824,7 +834,7 @@
         {
           "orden": 1,
           "archivo_funcion": "components/ClientesPanel.tsx:ClientesPanel",
-          "descripcion": "Lista clientes y abre /clientes/[id] mediante Ver."
+          "descripcion": "Lista clientes con estado Inactivo, acceso rápido a Drive y Asignar trabajo (sin campo paquete retirado), y abre /clientes/[id]."
         },
         {
           "orden": 2,
@@ -834,7 +844,7 @@
         {
           "orden": 3,
           "archivo_funcion": "components/PaginaCliente.tsx:PaginaCliente",
-          "descripcion": "Ficha con referencias y estadísticas; los controles y la edición se montan solo para administradores aprobados."
+          "descripcion": "Ficha con referencias, 6 KPIs pares (Última entrega en cabecera), botón + Asignar trabajo (?cliente=<id>, atajo N) y edición para administradores aprobados."
         },
         {
           "orden": 4,

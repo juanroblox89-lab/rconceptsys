@@ -144,8 +144,8 @@
   font-weight: var(--rc-fw-bold);
   font-variant-numeric: tabular-nums;
   border-radius: 9999px;
-  background-color: var(--rc-azul);
-  color: #ffffff;
+  background-color: var(--rc-acento-solido);
+  color: var(--rc-acento-sobre);
   line-height: 1;
 }
 
@@ -247,12 +247,26 @@
 }
 
 .recientePunto {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   flex: none;
   border-radius: 50%;
-  background: var(--rc-azul);
+  background: var(--rc-acento-solido);
 }
+
+.recienteEstadoPunto {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--rc-neutro-texto);
+}
+
+.recienteEstadoPunto[data-estado="hecha"] { background: var(--rc-acento-solido); }
+.recienteEstadoPunto[data-estado="aceptada"] { background: var(--rc-exito-solido); }
+.recienteEstadoPunto[data-estado="rechazada"] { background: var(--rc-peligro-solido); }
+.recienteEstadoPunto[data-estado="vencida"] { background: var(--rc-aviso-solido); }
+.recienteEstadoPunto[data-estado="cancelada"] { background: var(--rc-neutro-texto); opacity: 0.6; }
 
 .recienteVerTodas {
   align-self: flex-start;
@@ -385,6 +399,45 @@
 
 .perfilMenuItem:hover {
   background: var(--rc-gris-50);
+}
+
+@media (max-width: 767px) {
+  .brand {
+    min-height: 40px;
+  }
+
+  .collapseButton {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .recientesCabecera {
+    min-height: 40px;
+    height: auto;
+  }
+
+  .recienteItem {
+    min-height: 40px;
+    font-size: var(--rc-fs-secundario);
+  }
+
+  .recienteVerTodas {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .perfilBoton {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .perfilMenuItem {
+    min-height: 40px;
+    height: auto;
+  }
 }
 
 :global(html[data-rc-tema="glass"]) .root { background: var(--rc-menu-fondo); }

@@ -1,8 +1,9 @@
 :root {
   /* Superficie neumorfica y luces */
   --rc-superficie: #ECEEF3;
-  --rc-superficie-clara: #F2F4F8;
-  --rc-superficie-hundida: #E5E8F0;
+  --rc-superficie-clara: #F5F6FA;
+  --rc-superficie-hundida: #E2E5EE;
+  --rc-borde: #D0D6E2;
   --rc-luz: #FFFFFF;
   --rc-sombra: #A3ACBE;
   --rc-sombra-suave: rgba(163, 172, 190, 0.42);
@@ -10,52 +11,95 @@
   --rc-luz-suave: rgba(255, 255, 255, 0.88);
   --rc-luz-fuerte: rgba(255, 255, 255, 0.96);
 
-  /* Escala de grises y texto */
-  --rc-gris-50: #F4F5F8;
-  --rc-gris-100: #E3E7EE;
-  --rc-gris-300: #C7CDD8;
-  --rc-gris-500: #8A93A5;
-  --rc-gris-700: #4A5262;
-  --rc-gris-900: #1F2430;
-  --rc-texto: #1F2430;
-  --rc-texto-secundario: #6B7385;
-  --rc-texto-tenue: #8A93A5;
+  /* Escala de grises y texto (WCAG AA >= 4.5:1) */
+  --rc-gris-50: #F5F6FA;
+  --rc-gris-100: #D0D6E2;
+  --rc-gris-300: #B8C0D0;
+  --rc-gris-500: #576174;
+  --rc-gris-700: #3E4656;
+  --rc-gris-900: #171C26;
+  --rc-texto: #171C26;
+  --rc-texto-secundario: #4B5567;
+  --rc-texto-tenue: #576174;
 
   /* Iconos */
   --rc-icono: var(--rc-gris-700);
-  --rc-icono-activo: var(--rc-azul-texto);
+  --rc-icono-activo: var(--rc-acento-texto);
 
-  /* Colores de acento y semanticos */
-  --rc-azul: #5AA9FF;
-  --rc-azul-suave: #EAF3FF;
-  --rc-azul-texto: #2F7FE0;
-  --rc-azul-oscuro: #134E9B;
-  --rc-azul-halo: rgba(90, 169, 255, 0.28);
-  --rc-azul-tinte: rgba(90, 169, 255, 0.14);
+  /* Paleta semántica estricta (Claro por defecto) */
+  --rc-acento-solido: #1D5FD1;
+  --rc-acento-hover: #174EB0;
+  --rc-acento-sobre: #FFFFFF;
+  --rc-acento-suave: #E3EEFF;
+  --rc-acento-texto: #174EB0;
 
-  --rc-rojo: #E5484D;
-  --rc-rojo-suave: #FDECEC;
-  --rc-rojo-texto: #C2383D;
-  --rc-rojo-halo: rgba(229, 72, 77, 0.24);
-  --rc-rojo-tinte: rgba(229, 72, 77, 0.14);
+  --rc-exito-solido: #157347;
+  --rc-exito-hover: #115E3A;
+  --rc-exito-sobre: #FFFFFF;
+  --rc-exito-suave: #E2F5EB;
+  --rc-exito-texto: #12613B;
 
-  --rc-verde: #2FA66A;
-  --rc-verde-suave: #E7F6EE;
-  --rc-verde-texto: #238252;
-  --rc-verde-halo: rgba(47, 166, 106, 0.24);
-  --rc-verde-tinte: rgba(47, 166, 106, 0.13);
+  --rc-aviso-solido: #B84A00;
+  --rc-aviso-sobre: #FFFFFF;
+  --rc-aviso-suave: #FFF0E0;
+  --rc-aviso-texto: #9A3B00;
 
-  --rc-naranja: #EA6C1A;
-  --rc-naranja-suave: #FFF0E3;
-  --rc-naranja-texto: #B54708;
-  --rc-naranja-tinte: rgba(234, 108, 26, 0.16);
+  --rc-peligro-solido: #C62828;
+  --rc-peligro-hover: #A51E22;
+  --rc-peligro-sobre: #FFFFFF;
+  --rc-peligro-suave: #FDE9EA;
+  --rc-peligro-texto: #A51E22;
 
-  --rc-ambar: var(--rc-naranja);
-  --rc-ambar-suave: var(--rc-naranja-suave);
-  --rc-ambar-texto: var(--rc-naranja-texto);
+  --rc-neutro-suave: #E3E7F0;
+  --rc-neutro-texto: #3E4656;
+
+  --rc-ria-solido: #6236C6;
+  --rc-ria-suave: #EFEAFF;
+  --rc-ria-texto: #5329B0;
+
+  /* Chips de rol consistentes */
+  --rc-rol-cam-suave: #E3EEFF;
+  --rc-rol-cam-texto: #184FA8;
+  --rc-rol-ed-suave: #EFEAFF;
+  --rc-rol-ed-texto: #5329B0;
+  --rc-rol-sub-suave: #E2F5EB;
+  --rc-rol-sub-texto: #12613B;
+  --rc-rol-adm-suave: #E3E7F0;
+  --rc-rol-adm-texto: #2D3442;
+
+  --rc-perilla-bg: #FFFFFF;
+
+  /* Alias de compatibilidad hacia tokens semánticos */
+  --rc-azul: var(--rc-acento-solido);
+  --rc-azul-suave: var(--rc-acento-suave);
+  --rc-azul-texto: var(--rc-acento-texto);
+  --rc-azul-oscuro: var(--rc-acento-hover);
+  --rc-azul-halo: rgba(29, 95, 209, 0.28);
+  --rc-azul-tinte: rgba(29, 95, 209, 0.14);
+
+  --rc-rojo: var(--rc-peligro-solido);
+  --rc-rojo-suave: var(--rc-peligro-suave);
+  --rc-rojo-texto: var(--rc-peligro-texto);
+  --rc-rojo-halo: rgba(198, 40, 40, 0.24);
+  --rc-rojo-tinte: rgba(198, 40, 40, 0.14);
+
+  --rc-verde: var(--rc-exito-solido);
+  --rc-verde-suave: var(--rc-exito-suave);
+  --rc-verde-texto: var(--rc-exito-texto);
+  --rc-verde-halo: rgba(21, 115, 71, 0.24);
+  --rc-verde-tinte: rgba(21, 115, 71, 0.13);
+
+  --rc-naranja: var(--rc-aviso-solido);
+  --rc-naranja-suave: var(--rc-aviso-suave);
+  --rc-naranja-texto: var(--rc-aviso-texto);
+  --rc-naranja-tinte: rgba(184, 74, 0, 0.16);
+
+  --rc-ambar: var(--rc-aviso-solido);
+  --rc-ambar-suave: var(--rc-aviso-suave);
+  --rc-ambar-texto: var(--rc-aviso-texto);
   --rc-ambar-tinte: var(--rc-naranja-tinte);
 
-  --rc-morado: #9B6BFF;
+  --rc-morado: var(--rc-ria-texto);
 
   /* Material de vidrio (Liquid Glass) */
   --rc-vidrio-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.18) 55%, rgba(255, 255, 255, 0.08) 100%);

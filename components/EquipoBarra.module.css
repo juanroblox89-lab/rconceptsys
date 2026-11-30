@@ -19,11 +19,6 @@
     box-shadow: var(--rc-elev-relieve-sm);
   }
 
-  /* En escritorio la cruz de cerrar no aplica. */
-  .cerrar {
-    display: none;
-  }
-
   .fondo {
     display: none;
   }
@@ -64,11 +59,25 @@
   gap: var(--rc-esp-8);
 }
 
+.cabeceraTexto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .titulo {
   font-size: var(--rc-fs-titulo-seccion);
   line-height: var(--rc-lh-titulo-seccion);
   font-weight: var(--rc-fw-bold);
   color: var(--rc-gris-900);
+}
+
+.subtitulo {
+  margin: 0;
+  font-size: var(--rc-fs-micro);
+  line-height: var(--rc-lh-micro);
+  color: var(--rc-texto-secundario);
 }
 
 .cabeceraAcciones {
@@ -80,8 +89,8 @@
 .iconoBoton {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: var(--rc-radio-pildora);
   background: var(--rc-superficie);
@@ -89,6 +98,22 @@
   color: var(--rc-icono);
   cursor: pointer;
   transition: box-shadow var(--rc-transicion-rapida), color var(--rc-transicion-rapida);
+}
+
+/* Después de .iconoBoton para que display: none gane en escritorio. */
+@media (min-width: 1280px) {
+  .cerrar {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .iconoBoton {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
 }
 
 .iconoBoton:hover {

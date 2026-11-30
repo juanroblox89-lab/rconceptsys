@@ -24,8 +24,10 @@
 .infoBoton {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
   flex: none;
   border: 1px solid transparent;
   border-radius: var(--rc-radio-pildora);
@@ -154,10 +156,56 @@
   font-size: var(--rc-fs-micro);
   line-height: var(--rc-lh-micro);
   font-weight: var(--rc-fw-semibold);
-  padding: 1px var(--rc-esp-6);
+  padding: 2px var(--rc-esp-8);
   border-radius: var(--rc-radio-pildora);
-  background: var(--rc-azul-suave);
-  color: var(--rc-azul-texto);
+  background: var(--rc-rol-cam-suave);
+  color: var(--rc-rol-cam-texto);
+}
+
+.roleChip[data-rol="cam"] {
+  background: var(--rc-rol-cam-suave);
+  color: var(--rc-rol-cam-texto);
+}
+
+.roleChip[data-rol="ed"] {
+  background: var(--rc-rol-ed-suave);
+  color: var(--rc-rol-ed-texto);
+}
+
+.roleChip[data-rol="sub"] {
+  background: var(--rc-rol-sub-suave);
+  color: var(--rc-rol-sub-texto);
+}
+
+.roleChip[data-rol="adm"] {
+  background: var(--rc-rol-adm-suave);
+  color: var(--rc-rol-adm-texto);
+}
+
+.cargaEsqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rc-esp-12);
+  padding: var(--rc-esp-8) 0;
+}
+
+.cargaBurbuja {
+  max-width: min(360px, 82%);
+}
+
+.cargaBurbujaPropia {
+  align-self: flex-end;
+}
+
+@keyframes rc-entrada {
+  from {
+    opacity: 0.7;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .time {
@@ -315,10 +363,29 @@
   align-self: flex-end;
 }
 
-.composer :global(.rc-btn-enviar) {
+.composer .enviarBoton {
   width: var(--rc-compositor-control);
   height: var(--rc-compositor-control);
   flex: none;
+  border-radius: var(--rc-radio-pildora);
+  background: var(--rc-acento-solido);
+  color: var(--rc-acento-sobre);
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--rc-elev-relieve-sm);
+  transition: background-color var(--rc-transicion), box-shadow var(--rc-transicion), scale var(--rc-transicion-rapida);
+}
+
+.composer .enviarBoton:hover:not(:disabled) {
+  background: var(--rc-acento-hover);
+}
+
+.composer .enviarBoton:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: var(--rc-elev-plano);
 }
 
 .composerCaja {
@@ -440,7 +507,6 @@
 :global(html[data-rc-tema="glass"]) .header { margin: 12px 12px 0; }
 :global(html[data-rc-tema="glass"]) :is(.datePill, .groupHeader) { background: var(--rc-superficie); padding: 2px 8px; }
 :global(html[data-rc-tema="glass"]) .groupHeader { width: fit-content; max-width: 100%; }
-:global(html[data-rc-tema="glass"]) .roleChip { color: var(--rc-texto-secundario) !important; border-color: var(--rc-gris-300) !important; }
 :global(html[data-rc-tema="glass"]) .newMsgNotice {
   background: var(--rc-menu-fondo); border-color: var(--rc-glass-borde-flotante); box-shadow: var(--rc-glass-sombra-flotante);
 }

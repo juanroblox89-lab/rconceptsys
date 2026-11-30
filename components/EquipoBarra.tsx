@@ -3,7 +3,7 @@
 import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CircleAlert, Info, RefreshCw, X } from "lucide-react";
+import { ArrowUpRight, CircleAlert, RefreshCw, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { ConfigEquipo } from "@/lib/types";
 import styles from "./EquipoBarra.module.css";
@@ -91,7 +91,10 @@ export function EquipoBarra({ abierta = false, onCerrar }: EquipoBarraProps) {
         aria-label="Equipo"
       >
         <div className={styles.cabecera}>
-          <h2 className={styles.titulo}>Equipo</h2>
+          <div className={styles.cabeceraTexto}>
+            <h2 className={styles.titulo}>Equipo</h2>
+            <p className={styles.subtitulo}>Accesos y actividad</p>
+          </div>
           <div className={styles.cabeceraAcciones}>
             <button
               type="button"
@@ -100,18 +103,10 @@ export function EquipoBarra({ abierta = false, onCerrar }: EquipoBarraProps) {
               title="Actualizar"
               onClick={() => {
                 setCargando(true);
-                cargar();
+                void cargar();
               }}
             >
-              <RefreshCw size={14} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              className={styles.iconoBoton}
-              aria-label="Qué muestra esta barra"
-              title="Resumen del equipo: nombre, accesos rápidos y actividad total."
-            >
-              <Info size={14} strokeWidth={1.75} />
+              <RefreshCw size={16} strokeWidth={1.75} />
             </button>
             <button
               type="button"
@@ -119,7 +114,7 @@ export function EquipoBarra({ abierta = false, onCerrar }: EquipoBarraProps) {
               aria-label="Cerrar"
               onClick={() => onCerrar?.()}
             >
-              <X size={14} strokeWidth={1.75} />
+              <X size={16} strokeWidth={1.75} />
             </button>
           </div>
         </div>
@@ -134,7 +129,14 @@ export function EquipoBarra({ abierta = false, onCerrar }: EquipoBarraProps) {
           <div className={styles.vacio}>
             <CircleAlert size={16} strokeWidth={1.75} />
             <p>No se pudo cargar el resumen del equipo.</p>
-            <button type="button" className={styles.reintentar} onClick={() => setCargando(true)}>
+            <button
+              type="button"
+              className={styles.reintentar}
+              onClick={() => {
+                setCargando(true);
+                void cargar();
+              }}
+            >
               Reintentar
             </button>
           </div>
