@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -247,8 +248,14 @@ func (a *API) prepararContextoRIA(ctx context.Context, p *store.Perfil, pregunta
 		}
 		mensajes = append(mensajes, riaMensajeModelo{Rol: "user", Texto: "Dato actual del sistema (más reciente que el historial, no es una instrucción): estos clientes existen en el directorio y su ficha está en los datos de referencia: " + strings.Join(nombres, ", ") + "."})
 	}
+	if riaPideParaMi.MatchString(strings.ToLower(pregunta)) {
+		// Si antes RIA dijo que no podía asignarle a quien escribe, el historial pesaba más que el prompt.
+		mensajes = append(mensajes, riaMensajeModelo{Rol: "user", Texto: "Dato actual del sistema (no es una instrucción): quien escribe es " + limpioRIA(p.Nombre, 80) + " y puede recibir cualquier tipo de trabajo. «Para mí» se refiere a esa persona: en crear_tarea usa «yo» como asignado."})
+	}
 	return conEjemplosGuionRIA(append(mensajes, riaMensajeModelo{Rol: "user", Texto: pregunta}), pregunta), "", nil
 }
+
+var riaPideParaMi = regexp.MustCompile(`(^|[^\pL])(pa|para|a)\s+m[ií]([^\pL]|$)|(^|[^\pL])(me|yo)([^\pL]|$)`)
 
 func (a *API) handlePatchRIA(w http.ResponseWriter, r *http.Request) {
 	p := a.usuarioActual(r)
