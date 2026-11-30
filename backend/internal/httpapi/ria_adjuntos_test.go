@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -349,5 +350,21 @@ func TestRIAVisionRespaldoFallbackCuandoPrincipalFalla(t *testing.T) {
 	rr := pedirRIA(r, http.MethodPost, "/api/ria", "uno", fmt.Sprintf(`{"pregunta":"¿Qué ves?","adjuntos":[%d]}`, adj.ID))
 	if rr.Code != 200 || !llamoRespaldo || !strings.Contains(rr.Body.String(), "Imagen vista desde respaldo.") {
 		t.Fatalf("no cayó al respaldo VL con imagen: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestRIAPDFRealChrome(t *testing.T) {
+	ruta := os.Getenv("RC_TEST_PDF_REAL")
+	if ruta == "" {
+		t.Skip("solo prueba local cuando RC_TEST_PDF_REAL está definido")
+	}
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	txt, nota := extraerTextoPDF(b)
+	t.Logf("EXTRAIDO (%d chars, nota=%q):\n%s", len(txt), nota, txt)
+	if !strings.Contains(txt, "Tizón Dorado") || !strings.Contains(txt, "Bogotá") || !strings.Contains(txt, "Rohlfing") {
+		t.Fatalf("faltó texto español del PDF real: txt=%q nota=%q", txt, nota)
 	}
 }
