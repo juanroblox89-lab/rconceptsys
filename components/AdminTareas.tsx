@@ -519,7 +519,10 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
                                   )}
                                   <span>{el.nombre}</span>
                                 </span>
-                                <EnlaceDrive enlace={el.url} />
+                                <EnlaceDrive
+                                  enlace={el.url}
+                                  etiqueta={el.tipo !== "carpeta" && /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(el.nombre ?? "") ? "Ver video" : "Abrir en Drive"}
+                                />
                               </li>
                             ))}
                           </ul>
