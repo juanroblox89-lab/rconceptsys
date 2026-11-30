@@ -642,26 +642,40 @@ a.tarjeta:hover {
   color: var(--rc-azul-texto);
 }
 
-/* --- Adjuntos en espera (antes de enviar) --- */
+/* --- Adjuntos en espera (antes de enviar): tarjetas a lo ancho, estilo WhatsApp --- */
 .pendientes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--rc-esp-6);
-  padding: var(--rc-esp-6) 0 0;
+  padding: var(--rc-esp-6) 0 var(--rc-esp-2);
 }
 
 .pendiente {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 36px;
   align-items: center;
-  gap: var(--rc-esp-4);
-  max-width: 220px;
-  height: 26px;
-  padding: 0 var(--rc-esp-4) 0 var(--rc-esp-8);
-  border-radius: var(--rc-radio-pildora);
-  background: var(--rc-superficie);
-  box-shadow: var(--rc-elev-relieve-sm);
-  font-size: var(--rc-fs-micro);
-  color: var(--rc-gris-900);
+  gap: var(--rc-esp-10);
+  min-height: 52px;
+  padding: var(--rc-esp-6) var(--rc-esp-6) var(--rc-esp-6) var(--rc-esp-10);
+  border-radius: 14px;
+  background: var(--rc-superficie-hundida);
+  box-shadow: var(--rc-elev-hundido-sm);
+  font-size: var(--rc-fs-secundario);
+  color: var(--rc-texto);
+}
+
+.pendienteIcono {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--rc-icono);
+}
+
+.pendienteTexto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .pendienteNombre {
@@ -671,7 +685,8 @@ a.tarjeta:hover {
 }
 
 .pendienteEstado {
-  color: var(--rc-azul-texto);
+  color: var(--rc-texto-secundario);
+  font-size: var(--rc-fs-micro);
   white-space: nowrap;
 }
 
@@ -691,18 +706,19 @@ a.tarjeta:hover {
 .pendienteQuitar {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 50%;
-  background: var(--rc-rojo-btn-bg, var(--rc-rojo-suave));
-  color: var(--rc-rojo-btn-texto, var(--rc-rojo-texto));
+  background: transparent;
+  color: var(--rc-icono);
   cursor: pointer;
+  transition: background var(--rc-transicion);
 }
 
 .pendienteQuitar:hover {
-  background: var(--rc-rojo-btn-hover, var(--rc-rojo-tinte));
-  color: var(--rc-rojo-btn-texto, var(--rc-rojo-texto));
+  background: var(--rc-superficie);
+  color: var(--rc-texto);
 }
 
 :global(html[data-rc-tema="glass"]) .grabando { height: var(--rc-compositor-control); }
@@ -738,7 +754,6 @@ a.tarjeta:hover {
 .avisoPurgado { background: var(--rc-superficie-hundida); border-radius: var(--rc-radio-sm); padding: var(--rc-esp-6); }
 .avisoPurgado svg, .protegido svg { flex: none; }
 .protegido { color: var(--rc-azul-texto); padding: 2px var(--rc-esp-4); font-size: var(--rc-fs-micro); }
-.pendiente { max-width: 100%; }
 .pendienteQuitar { flex: none; }
 :global(html[data-rc-tema="glass"]) .audio { background: var(--rc-glass-campo); border: 1px solid var(--rc-glass-borde); }
 @media (pointer: coarse) { .ondaCaja { height: 40px; } .audioVelocidad { height: 28px; } }
