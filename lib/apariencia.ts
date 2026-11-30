@@ -14,6 +14,17 @@ export function aplicarApariencia(v:Apariencia, guardar=false) {
     if(/^#[\da-f]{6}$/i.test(valor??''))root.style.setProperty(`--rc-personal-${nombre}`,valor!);
     else root.style.removeProperty(`--rc-personal-${nombre}`);
   }
+  // Con un acento personal, el texto encima y el acento usado como texto se ajustan a su luminancia
+  // (un azul oscuro con texto oscuro encima, o como título sobre fondo oscuro, no se leía).
+  const acento=/^#[\da-f]{6}$/i.test(v.acento??'')?v.acento!:null;
+  if(acento){
+    const lum=[1,3,5].map(i=>{const c=parseInt(acento.slice(i,i+2),16)/255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;}).reduce((s,c,i)=>s+c*[0.2126,0.7152,0.0722][i],0);
+    root.style.setProperty('--rc-personal-acento-sobre',lum>0.18?'#0B1626':'#FFFFFF');
+    root.style.setProperty('--rc-personal-acento-hover',`color-mix(in oklab, ${acento} 86%, ${lum>0.18?'black':'white'})`);
+    const claro=lum>0.3?`color-mix(in oklab, ${acento} 62%, black)`:acento;
+    const oscuro=lum<0.25?`color-mix(in oklab, ${acento} 45%, white)`:acento;
+    root.style.setProperty('--rc-personal-acento-texto',`light-dark(${claro}, ${oscuro})`);
+  }else{root.style.removeProperty('--rc-personal-acento-sobre');root.style.removeProperty('--rc-personal-acento-hover');root.style.removeProperty('--rc-personal-acento-texto');}
   for(const [nombre,valor] of Object.entries({interfaz:v.interfaz,contenido:v.contenido})) {
     if(Number.isInteger(valor)&&valor!>=12&&valor!<=28)root.style.setProperty(`--rc-personal-${nombre}`,`${valor}px`);
     else root.style.removeProperty(`--rc-personal-${nombre}`);

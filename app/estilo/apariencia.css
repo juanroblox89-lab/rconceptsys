@@ -25,10 +25,10 @@ html:root {
 
   /* Paleta semántica estricta (Claro / Oscuro WCAG AA+) */
   --rc-acento-solido: var(--rc-personal-acento, light-dark(#1D5FD1, #5AA9FF));
-  --rc-acento-hover: light-dark(#174EB0, #78BAFF);
-  --rc-acento-sobre: light-dark(#FFFFFF, #0B1626);
+  --rc-acento-hover: var(--rc-personal-acento-hover, light-dark(#174EB0, #78BAFF));
+  --rc-acento-sobre: var(--rc-personal-acento-sobre, light-dark(#FFFFFF, #0B1626));
   --rc-acento-suave: light-dark(#E3EEFF, #1C2E47);
-  --rc-acento-texto: var(--rc-personal-acento, light-dark(#174EB0, #8BC3FF));
+  --rc-acento-texto: var(--rc-personal-acento-texto, light-dark(#174EB0, #8BC3FF));
 
   --rc-exito-solido: light-dark(#157347, #34C37A);
   --rc-exito-hover: light-dark(#115E3A, #52D492);
@@ -208,10 +208,10 @@ html[data-rc-tema="glass"] {
   --rc-border-subtle: var(--rc-gris-300);
 
   --rc-acento-solido: var(--rc-personal-acento, light-dark(#1554C0, #7CC0FF));
-  --rc-acento-hover: light-dark(#0F439E, #9FD1FF);
-  --rc-acento-sobre: light-dark(#FFFFFF, #0A1524);
+  --rc-acento-hover: var(--rc-personal-acento-hover, light-dark(#0F439E, #9FD1FF));
+  --rc-acento-sobre: var(--rc-personal-acento-sobre, light-dark(#FFFFFF, #0A1524));
   --rc-acento-suave: light-dark(#DCEBFF, #1A304A);
-  --rc-acento-texto: var(--rc-personal-acento, light-dark(#0F439E, #AED8FF));
+  --rc-acento-texto: var(--rc-personal-acento-texto, light-dark(#0F439E, #AED8FF));
 
   --rc-exito-solido: light-dark(#11693F, #46D48B);
   --rc-exito-hover: light-dark(#0E5634, #68E0A2);
