@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ProgresoHerramientaRIA } from "@/components/RIAAccion";
-import { ArrowDown, Info, Reply, Send, X } from "lucide-react";
+import { ArrowDown, FileText, Image as IconoImagen, Info, Link2, Mic, Reply, Send, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { procesarLote } from "@/lib/lotes-subida";
 import type { ChatAdjunto, ChatMensaje, CitaChat, Perfil, SolicitudRIAPublica } from "@/lib/types";
@@ -833,27 +833,35 @@ export default function ChatPage() {
               </div>}
               {hayPendientes && (
                 <div className={adjuntosStyles.pendientes} data-rc-chips-chat>
-                  {pendientes.map((p) => (
-                    <span
+                  {pendientes.map((p) => {
+                    // Tarjeta tipo WhatsApp: ícono por tipo, nombre, estado y quitar a la derecha
+                    const Icono = p.urlDrive ? Link2 : /\.(png|jpe?g|webp|gif|heic|avif)$/i.test(p.nombre) ? IconoImagen : /\.(webm|ogg|mp3|m4a|wav|opus)$/i.test(p.nombre) ? Mic : FileText;
+                    return (
+                    <div
                       key={p.id}
                       className={`${adjuntosStyles.pendiente} ${p.estado === "error" ? adjuntosStyles.pendienteError : ""}`}
                       title={p.nombre}
                     >
-                      <span className={adjuntosStyles.pendienteNombre}>{p.nombre}</span>
-                      {p.estado === "subiendo" && (p.avance !== undefined
-                        ? <progress className={adjuntosStyles.progresoChat} aria-label={`Subida de ${p.nombre}`} max={100} value={p.avance} />
-                        : <span className={adjuntosStyles.pendienteEstado}>Guardando…</span>)}
-                      {p.estado === "error" && <span className={adjuntosStyles.pendienteEstado} title={p.error}>No se subió</span>}
+                      <span className={adjuntosStyles.pendienteIcono} aria-hidden="true"><Icono size={20} strokeWidth={1.75} /></span>
+                      <span className={adjuntosStyles.pendienteTexto}>
+                        <span className={adjuntosStyles.pendienteNombre}>{p.nombre}</span>
+                        {p.estado === "subiendo" && (p.avance !== undefined
+                          ? <progress className={adjuntosStyles.progresoChat} aria-label={`Subida de ${p.nombre}`} max={100} value={p.avance} />
+                          : <span className={adjuntosStyles.pendienteEstado}>Guardando…</span>)}
+                        {p.estado === "error" && <span className={adjuntosStyles.pendienteEstado} title={p.error}>No se subió</span>}
+                        {p.estado === "listo" && p.urlDrive && <span className={adjuntosStyles.pendienteEstado}>Enlace de Drive</span>}
+                      </span>
                       <button
                         type="button"
                         className={adjuntosStyles.pendienteQuitar}
                         aria-label={`Quitar ${p.nombre}`}
                         onClick={() => { setPendientes((prev) => prev.filter((x) => x.id !== p.id)); setAvisoRIA(null); }}
                       >
-                        <X size={12} strokeWidth={2} />
+                        <X size={18} strokeWidth={1.75} />
                       </button>
-                    </span>
-                  ))}
+                    </div>
+                    );
+                  })}
                 </div>
               )}
               <div className={styles.composerCaja}>
