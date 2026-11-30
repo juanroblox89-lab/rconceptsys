@@ -45,7 +45,8 @@ export function FormularioAsignacion({ tarea, personaInicial = "", clienteInicia
   const [hora, setHora] = useState(tarea ? tarea.hora_limite ?? "" : HORA_PREDETERMINADA);
   const [descripcion, setDescripcion] = useState(tarea?.descripcion ?? tarea?.titulo ?? "");
   const [guion, setGuion] = useState(tarea?.guion ?? "");
-  const [guionAbierto, setGuionAbierto] = useState(() => Boolean(normalizarGuion(tarea?.guion)));
+  // Cerrado al editar: el guion ya se lee en "Historial y entregas"; se abre solo para cambiarlo.
+  const [guionAbierto, setGuionAbierto] = useState(false);
   const guionId = useId();
   const campoGuion = useRef<HTMLTextAreaElement>(null);
   const cantidadGuion = medirGuion(normalizarGuion(guion));
