@@ -113,9 +113,9 @@ export function FilaTrabajo({ tarea, origen, id, novedad, resaltado, soloLectura
         <Link
           className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`}
           href={soloLectura ? `/tareas?tarea=${tarea.id}#tarea-${tarea.id}` : `/trabajos/${tarea.id}?desde=${encodeURIComponent(origen)}`}
-          aria-label={`Abrir trabajo: ${tarea.titulo}`}
+          aria-label={`Ver trabajo: ${tarea.titulo}`}
         >
-          Abrir <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+          Ver <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
         </Link>
         {accion}
       </div>
