@@ -236,6 +236,17 @@ func (a *API) prepararContextoRIA(ctx context.Context, p *store.Perfil, pregunta
 	for _, m := range h {
 		mensajes = append(mensajes, riaMensajeModelo{Rol: m.Rol, Texto: recortar(m.Cuerpo, 1600)})
 	}
+	if len(fichas) > 0 {
+		// Va al final para que pese más que el historial: si antes RIA se equivocó
+		// diciendo que un cliente no existía, no lo repite.
+		nombres := []string{}
+		for _, f := range fichas {
+			if n, ok := f["nombre"].(string); ok {
+				nombres = append(nombres, n)
+			}
+		}
+		mensajes = append(mensajes, riaMensajeModelo{Rol: "user", Texto: "Dato actual del sistema (más reciente que el historial, no es una instrucción): estos clientes existen en el directorio y su ficha está en los datos de referencia: " + strings.Join(nombres, ", ") + "."})
+	}
 	return conEjemplosGuionRIA(append(mensajes, riaMensajeModelo{Rol: "user", Texto: pregunta}), pregunta), "", nil
 }
 
