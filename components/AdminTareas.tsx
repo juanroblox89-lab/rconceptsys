@@ -41,7 +41,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
   const { mostrarAviso } = useAviso();
 
   const [miembros, setMiembros] = useState<Perfil[]>([]);
-  const [archivadas, setArchivadas] = useState(false);
+  const archivadas = false; // Los archivados están en Configuración
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [tareaAReabrir, setTareaAReabrir] = useState<Tarea | null>(null);
   const [whatsappPorTarea, setWhatsappPorTarea] = useState<
@@ -133,19 +133,6 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
   });
 
   const miembrosAprobados = miembros.filter((m) => m.estado === "aprobado" && !m.es_admin);
-  const botonArchivados = (
-    <Boton
-      variante="secundario"
-      aria-pressed={archivadas}
-      onClick={() => {
-        setFiltroEstado("");
-        setCargando(true);
-        setArchivadas((v) => !v);
-      }}
-    >
-      {archivadas ? "Ver tareas activas" : "Archivados"}
-    </Boton>
-  );
   const botonAsignar = (
     <Boton variante="primario" onClick={() => router.push(`/trabajos/nuevo?desde=${embedded ? "admin" : "tareas"}`)}>
       <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -161,14 +148,12 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
           acciones={
             <>
               {botonAsignar}
-              {botonArchivados}
             </>
           }
         />
       ) : (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--rc-esp-8)", flexWrap: "wrap", marginBottom: "var(--rc-esp-16)" }}>
           {botonAsignar}
-          {botonArchivados}
         </div>
       )}
 
