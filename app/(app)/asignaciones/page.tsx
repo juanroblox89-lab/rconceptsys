@@ -27,7 +27,7 @@ export default function AsignacionesPage() {
   const router = useRouter();
   const perfilActual = usePerfilActual();
   const { mostrarAviso } = useAviso();
-  const [archivadas, setArchivadas] = useState(false);
+  const archivadas = false; // Los archivados están en Configuración
   const [asignaciones, setAsignaciones] = useState<AsignacionResumen[]>([]);
   const [miembros, setMiembros] = useState<Perfil[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -155,16 +155,6 @@ export default function AsignacionesPage() {
               aria-expanded={filtrosAbiertos}
             >
               <Filter size={15} strokeWidth={1.75} aria-hidden="true" /> Filtros
-            </Boton>
-            <Boton
-              variante="secundario"
-              aria-pressed={archivadas}
-              onClick={() => {
-                setEstado("");
-                setArchivadas((v) => !v);
-              }}
-            >
-              {archivadas ? "Ver trabajos activos" : "Archivados"}
             </Boton>
           </>
         }

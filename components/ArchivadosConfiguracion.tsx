@@ -14,11 +14,13 @@ import estilos from "./ArchivadosConfiguracion.module.css";
 
 const zonaDia = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" });
 const zonaVisible = new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "medium" });
-const diaArchivado = (t: Tarea) => t.archivado_en ? zonaDia.format(new Date(t.archivado_en)) : "";
+const fechaArchivo = (t: Tarea) => t.archivado_en ?? t.archivado_asignado_en ?? "";
+const diaArchivado = (t: Tarea) => fechaArchivo(t) ? zonaDia.format(new Date(fechaArchivo(t))) : "";
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const maxSeleccion = 30;
 
-export function ArchivadosConfiguracion() {
+/** Todos los archivados viven aquí: el admin ve los de administración (y puede eliminar); el resto, sus tareas archivadas. */
+export function ArchivadosConfiguracion({ admin }: { admin: boolean }) {
   const [lista, setLista] = useState<Tarea[] | null>(null);
   const [intento, setIntento] = useState(0);
   const [error, setError] = useState("");
@@ -34,11 +36,11 @@ export function ArchivadosConfiguracion() {
 
   useEffect(() => {
     let vigente = true;
-    fetchApi<{ tareas: Tarea[] }>("/api/admin/tareas?archivadas=1", { cache: "no-store" })
-      .then(r => { if (vigente) setLista(r.tareas); })
+    (admin ? fetchApi<{ tareas: Tarea[] }>("/api/admin/tareas?archivadas=1", { cache: "no-store" }).then(r => r.tareas) : api.getTareas(undefined, true))
+      .then(r => { if (vigente) setLista(r); })
       .catch(() => { if (vigente) setError("No pudimos cargar los trabajos archivados."); });
     return () => { vigente = false; };
-  }, [intento]);
+  }, [intento, admin]);
 
   const clientes = new Map<number, Cliente>();
   for (const t of lista ?? []) if (t.cliente_id && t.cliente) clientes.set(t.cliente_id, t.cliente);
@@ -47,7 +49,7 @@ export function ArchivadosConfiguracion() {
     return (!cliente || (cliente === "sin" ? !t.cliente_id : String(t.cliente_id) === cliente)) &&
       (!desde || dia >= desde) && (!hasta || dia <= hasta) &&
       normalizar(`${t.titulo} ${t.descripcion ?? ""} ${t.cliente?.nombre ?? ""}`).includes(normalizar(buscar.trim()));
-  }).toSorted((a, b) => (b.archivado_en ?? "").localeCompare(a.archivado_en ?? ""));
+  }).toSorted((a, b) => fechaArchivo(b).localeCompare(fechaArchivo(a)));
 
   async function desarchivar() {
     setOcupado(true); setError(""); setAviso("");
@@ -79,7 +81,7 @@ export function ArchivadosConfiguracion() {
 
   return <section className={estilos.panel} data-rc-panel aria-labelledby="config-archivados">
     <h2 id="config-archivados">Archivados</h2>
-    <p>Consulta y recupera trabajos archivados por administración.</p>
+    <p>{admin ? "Consulta y recupera los trabajos archivados." : "Consulta y recupera tus tareas archivadas."}</p>
     {!lista ? (error ? <Boton variante="secundario" onClick={() => { setError(""); setIntento(v => v + 1); }}>Reintentar</Boton> : <p role="status">Cargando trabajos…</p>) : <>
       <div className={estilos.filtros}>
         <Campo etiqueta="Buscar trabajos" placeholder="Nombre o descripción" type="search" value={buscar} onChange={e => setBuscar(e.target.value)} />
@@ -91,13 +93,13 @@ export function ArchivadosConfiguracion() {
       <div className={estilos.acciones}>
         <span>{seleccion.length} seleccionados</span>
         <Boton tamano="sm" variante="secundario" disabled={!seleccion.length || ocupado} onClick={() => void desarchivar()}>Desarchivar</Boton>
-        <Boton tamano="sm" variante="peligro" disabled={!seleccion.length || ocupado} onClick={() => { setFrase(""); setError(""); setConfirmacion([...seleccion]); }}>Eliminar definitivamente</Boton>
+        {admin && <Boton tamano="sm" variante="peligro" disabled={!seleccion.length || ocupado} onClick={() => { setFrase(""); setError(""); setConfirmacion([...seleccion]); }}>Eliminar definitivamente</Boton>}
       </div>
       {visibles.length ? <ul className={estilos.lista}>{visibles.map(t => <li key={t.id}>
         <Casilla etiqueta={`Seleccionar ${t.titulo}`} aria-label={`Seleccionar ${t.titulo}`} checked={seleccion.includes(t.id)} disabled={ocupado || (!seleccion.includes(t.id) && seleccion.length >= maxSeleccion)}
           onChange={e => setSeleccion(s => e.target.checked ? [...s, t.id] : s.filter(id => id !== t.id))} />
         <div><Link href={`/trabajos/${t.id}`} title={t.titulo}>{t.titulo}</Link>
-          <small>{t.cliente?.nombre ?? "Sin cliente"}{t.archivado_en ? ` · ${zonaVisible.format(new Date(t.archivado_en))}` : ""}</small></div>
+          <small>{t.cliente?.nombre ?? "Sin cliente"}{fechaArchivo(t) ? ` · ${zonaVisible.format(new Date(fechaArchivo(t)))}` : ""}</small></div>
       </li>)}</ul> : <p>{lista.length ? "No hay trabajos que coincidan con los filtros." : "Aún no hay trabajos archivados."}</p>}
     </>}
     {aviso && <p role="status">{aviso}</p>}

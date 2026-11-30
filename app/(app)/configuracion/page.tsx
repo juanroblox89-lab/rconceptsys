@@ -112,7 +112,7 @@ export default function ConfiguracionPage() {
         </footer>
       </form>}
     {admin && <RecordatoriosConfiguracion />}
-    {admin && <ArchivadosConfiguracion />}
+    <ArchivadosConfiguracion admin={admin} />
     <FormularioCelular />
     <AvisosPush />
     <ActualizacionesApp />

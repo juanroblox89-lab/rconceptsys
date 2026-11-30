@@ -42,7 +42,7 @@ type FiltroSeccion = "todas" | "activas" | "por_revisar" | "aceptadas";
 export function MisTareas() {
   const router = useRouter();
   const [tareas, setTareas] = useState<Tarea[]>([]);
-  const [archivadas, setArchivadas] = useState(false);
+  const archivadas = false; // Los archivados están en Configuración
   const [filtroSeccion, setFiltroSeccion] = useState<FiltroSeccion>("todas");
   const [cargando, setCargando] = useState(true);
   const [confirmarReentrega, setConfirmarReentrega] = useState<Tarea | null>(null);
@@ -149,19 +149,6 @@ export function MisTareas() {
     <div className={styles.container}>
       <CabeceraPagina
         titulo="Mis tareas"
-        acciones={
-          <Boton
-            variante="secundario"
-            aria-pressed={archivadas}
-            onClick={() => {
-              setCargando(true);
-              setFiltroSeccion("todas");
-              setArchivadas((v) => !v);
-            }}
-          >
-            {archivadas ? "Ver tareas activas" : "Archivados"}
-          </Boton>
-        }
       />
 
       {!cargando && !archivadas && tareas.length > 0 && (
