@@ -1,6 +1,65 @@
-import type { ChatMensaje, RespuestaRIAPublica, SolicitudRIAPublica } from './types';
+import type { ChatAdjunto, ChatMensaje, RespuestaRIAPublica, SolicitudRIAPublica } from './types';
 
-export interface MensajeRIA { id:number; pregunta_id?:number; rol:'user'|'assistant'; cuerpo:string; creado_en:string; editado_en?:string|null; borrado_en?:string|null }
+export interface MensajeRIA {
+  id: number;
+  pregunta_id?: number;
+  rol: 'user' | 'assistant';
+  cuerpo: string;
+  adjuntos?: ChatAdjunto[];
+  adjuntos_pregunta?: ChatAdjunto[];
+  creado_en: string;
+  editado_en?: string | null;
+  borrado_en?: string | null;
+}
+
+export const MAX_ADJUNTOS_RIA = 5;
+export const MAX_MB_ADJUNTO_RIA = 10;
+export const MAX_BYTES_ADJUNTO_RIA = MAX_MB_ADJUNTO_RIA * 1024 * 1024;
+const EXTENSIONES_RIA = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf', 'txt', 'md', 'csv']);
+const MIMES_IMAGEN_RIA: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+export function esImagenRIA(archivo: Pick<File, 'name' | 'type'>): boolean {
+  const ext = archivo.name.split('.').pop()?.toLowerCase() ?? '';
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return true;
+  return archivo.type in MIMES_IMAGEN_RIA;
+}
+
+export function esArchivoPermitidoRIA(archivo: Pick<File, 'name' | 'type'>): boolean {
+  const ext = archivo.name.split('.').pop()?.toLowerCase() ?? '';
+  if (EXTENSIONES_RIA.has(ext)) return true;
+  if (!ext || !archivo.name.includes('.')) {
+    return archivo.type in MIMES_IMAGEN_RIA;
+  }
+  return false;
+}
+
+export function normalizarArchivoRIA(archivo: File, indice = 1): File {
+  const nombre = archivo.name.trim();
+  const ext = nombre.includes('.') ? nombre.split('.').pop()?.toLowerCase() ?? '' : '';
+  const esGenerico = !nombre || nombre === 'blob' || nombre === 'image.png';
+  if (!esGenerico && EXTENSIONES_RIA.has(ext)) return archivo;
+  const extMime = MIMES_IMAGEN_RIA[archivo.type];
+  if (!extMime) return archivo;
+  const base = esGenerico ? `imagen-pegada-${indice}` : nombre.replace(/\.[^.]+$/, '');
+  return new File([archivo], `${base}.${extMime}`, { type: archivo.type, lastModified: archivo.lastModified });
+}
+
+export function validarArchivoRIA(archivo: File): string | null {
+  if (!esArchivoPermitidoRIA(archivo)) {
+    return `${archivo.name} no está permitido en RIA. Usa JPG, PNG, WebP, PDF, TXT, MD o CSV.`;
+  }
+  if (!Number.isFinite(archivo.size) || archivo.size <= 0) {
+    return `${archivo.name} está vacío.`;
+  }
+  if (archivo.size > MAX_BYTES_ADJUNTO_RIA) {
+    return `${archivo.name} supera el límite de ${MAX_MB_ADJUNTO_RIA} MB.`;
+  }
+  return null;
+}
 export interface AccionRIA {
   id: string;
   resumen: string;
@@ -191,7 +250,7 @@ export async function transmitirRIAPublica(
   }
 }
 
-export async function transmitirRIA<T>(datos:{pregunta:string}, delta:(texto:string)=>void, signal:AbortSignal, eventos?: { herramienta: (texto:string) => void; pendiente: (accion:AccionRIA) => void }):Promise<T> {
+export async function transmitirRIA<T>(datos:{pregunta:string; adjuntos?:number[]}, delta:(texto:string)=>void, signal:AbortSignal, eventos?: { herramienta: (texto:string) => void; pendiente: (accion:AccionRIA) => void }):Promise<T> {
   const r=await fetch('/api/ria',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify(datos),signal});
   if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j?.error?.mensaje ?? 'RIA no está disponible ahora.');}
   if(!r.body) throw new Error('No se pudo abrir la conversación en vivo.');

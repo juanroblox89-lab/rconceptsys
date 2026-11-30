@@ -103,28 +103,36 @@ func escrituraRIA[T any](nombre, descripcion, progreso string, s map[string]any,
 }
 
 type crearTareaRIAArgs struct {
-	Cliente     string  `json:"cliente"`
-	Asignado    string  `json:"asignado"`
-	Tipo        string  `json:"tipo"`
-	Titulo      string  `json:"titulo"`
-	Descripcion *string `json:"descripcion"`
-	Guion       string  `json:"guion"`
-	Fecha       string  `json:"fecha_limite"`
-	Hora        string  `json:"hora_limite"`
+	Cliente     string   `json:"cliente"`
+	Asignado    string   `json:"asignado"`
+	Tipo        string   `json:"tipo"`
+	Titulo      string   `json:"titulo"`
+	Descripcion *string  `json:"descripcion"`
+	Guion       string   `json:"guion"`
+	Fecha       string   `json:"fecha_limite"`
+	Hora        string   `json:"hora_limite"`
+	Adjuntos    []string `json:"adjuntos"`
+}
+
+type crearTareaAccionRIA struct {
+	entradaCrearTarea
+	RIAAdjuntos []int64 `json:"ria_adjuntos,omitempty"`
 }
 
 type editarTareaRIAArgs struct {
 	refTareaRIA
-	Fecha         *string `json:"fecha_limite"`
-	Hora          *string `json:"hora_limite"`
-	Descripcion   *string `json:"descripcion"`
-	Guion         *string `json:"guion"`
-	NuevoAsignado *string `json:"nuevo_asignado"`
+	Fecha         *string  `json:"fecha_limite"`
+	Hora          *string  `json:"hora_limite"`
+	Descripcion   *string  `json:"descripcion"`
+	Guion         *string  `json:"guion"`
+	NuevoAsignado *string  `json:"nuevo_asignado"`
+	Adjuntos      []string `json:"adjuntos"`
 }
 
 type camposTareaRIA struct {
-	ID     int64                      `json:"id"`
-	Campos map[string]json.RawMessage `json:"campos"`
+	ID          int64                      `json:"id"`
+	Campos      map[string]json.RawMessage `json:"campos"`
+	RIAAdjuntos []int64                    `json:"ria_adjuntos,omitempty"`
 }
 
 type notaClienteRIA struct {
@@ -156,10 +164,10 @@ func (a *API) escriturasRIA(ahora time.Time) []riaHerramienta {
 	alias.Nombre = "anotar_tarea"
 	alias.Descripcion = "Alias de comentar_tarea. Añade una nota al historial, sin cambiar el estado."
 	return []riaHerramienta{
-		escrituraRIA("crear_tarea", "Prepara una asignación nueva. Requiere una persona, tipo, título y fecha. Solo una acción a la vez; no se creará hasta que el usuario confirme.", "Preparando la tarea…", esquemaRIA("asignado tipo titulo fecha_limite", "cliente", "Nombre del cliente si corresponde", "asignado", "Nombre de la persona asignada", "tipo", "Nombre exacto de un tipo activo de tipos_trabajo", "titulo", "Título de la tarea", "descripcion", "Descripción del trabajo", "guion", "Guion solo si la persona lo dio o pidió que lo escribieras; si no, omítelo", "fecha_limite", "Fecha YYYY-MM-DD o relativa (ejemplo: el lunes)", "hora_limite", "HH:MM en Bogotá si la persona indica hora; si no, omite para usar el valor del tipo"), adminRIA, func(ctx context.Context, p *store.Perfil, raw json.RawMessage) (riaPropuesta, error) {
+		escrituraRIA("crear_tarea", "Prepara una asignación nueva. Requiere una persona, tipo, título y fecha. Solo una acción a la vez; no se creará hasta que el usuario confirme. Puede incluir imágenes o PDFs adjuntos en esta conversación como referencia.", "Preparando la tarea…", esquemaRIA("asignado tipo titulo fecha_limite", "cliente", "Nombre del cliente si corresponde", "asignado", "Nombre de la persona asignada", "tipo", "Nombre exacto de un tipo activo de tipos_trabajo", "titulo", "Título de la tarea", "descripcion", "Descripción del trabajo", "guion", "Guion solo si la persona lo dio o pidió que lo escribieras; si no, omítelo", "fecha_limite", "Fecha YYYY-MM-DD o relativa (ejemplo: el lunes)", "hora_limite", "HH:MM en Bogotá si la persona indica hora; si no, omite para usar el valor del tipo", "adjuntos", "Nombres exactos de imágenes (JPG, PNG, WebP) o PDFs adjuntos en la conversación para guardarlos como referencia de la tarea"), adminRIA, func(ctx context.Context, p *store.Perfil, raw json.RawMessage) (riaPropuesta, error) {
 			return a.prepararCrearTareaRIA(ctx, p, raw, ahora)
 		}, a.ejecutarCrearTareaRIA),
-		escrituraRIA("actualizar_tarea", "Prepara un cambio de fecha, hora, descripción, guion o persona en una tarea pendiente o devuelta.", "Preparando el cambio…", tareaSchema("tarea", "fecha_limite", "Fecha YYYY-MM-DD o relativa (ejemplo: mañana)", "hora_limite", "HH:MM en Bogotá", "descripcion", "Nueva descripción; vacío para quitarla", "guion", "Nuevo guion; vacío para quitarlo", "nuevo_asignado", "Nombre de la nueva persona asignada"), adminRIA, func(ctx context.Context, p *store.Perfil, raw json.RawMessage) (riaPropuesta, error) {
+		escrituraRIA("actualizar_tarea", "Prepara un cambio de fecha, hora, descripción, guion, persona o adjuntos de referencia (imágenes o PDFs de esta conversación) en una tarea pendiente o devuelta.", "Preparando el cambio…", tareaSchema("tarea", "fecha_limite", "Fecha YYYY-MM-DD o relativa (ejemplo: mañana)", "hora_limite", "HH:MM en Bogotá", "descripcion", "Nueva descripción; vacío para quitarla", "guion", "Nuevo guion; vacío para quitarlo", "nuevo_asignado", "Nombre de la nueva persona asignada", "adjuntos", "Nombres exactos de imágenes (JPG, PNG, WebP) o PDFs adjuntos en la conversación para añadirlos como referencia de la tarea"), adminRIA, func(ctx context.Context, p *store.Perfil, raw json.RawMessage) (riaPropuesta, error) {
 			return a.prepararEditarTareaRIA(ctx, p, raw, ahora)
 		}, a.ejecutarEditarTareaRIA),
 		escrituraRIA("anotar_cliente", "Añade una nota fechada a la ficha sin borrar las anteriores.", "Preparando la nota…", esquemaRIA("cliente nota", "cliente", "Nombre del cliente", "nota", "Texto de la nota (máx. 500 caracteres)"), adminRIA, a.prepararNotaClienteRIA, a.ejecutarNotaClienteRIA),
@@ -169,6 +177,66 @@ func (a *API) escriturasRIA(ahora time.Time) []riaHerramienta {
 		escrituraRIA("cancelar_tarea", "Cancela un trabajo pendiente o devuelto (es lo que la persona llama eliminar o borrar una tarea que aún no se entregó). No borra datos ni Drive; queda como cancelada.", "Preparando la cancelación…", tareaSchema("tarea"), adminRIA, a.prepararCancelarRIA, a.ejecutarCancelarRIA),
 		escrituraRIA("archivar_tarea", "Oculta una tarea ya terminada sin borrarla. Para un miembro el archivo es personal.", "Preparando el archivo…", tareaSchema("tarea"), aprobadoRIA, a.prepararArchivarRIA, a.ejecutarArchivarRIA),
 	}
+}
+
+func (a *API) resolverAdjuntosParaTareaRIA(ctx context.Context, p *store.Perfil, nombres []string, disponiblesMax int) ([]*store.ChatAdjunto, error) {
+	if len(nombres) == 0 {
+		return nil, nil
+	}
+	if disponiblesMax <= 0 {
+		return nil, problemaFlujo(400, "cupo_adjuntos", "Este tipo de trabajo no admite adjuntos.")
+	}
+	disponibles := adjuntosRIADesdeContexto(ctx)
+	if len(disponibles) == 0 {
+		return nil, problemaFlujo(404, "adjunto_no_encontrado", "No hay archivos adjuntos en esta conversación para agregar a la tarea.")
+	}
+	vistos := map[int64]bool{}
+	resueltos := make([]*store.ChatAdjunto, 0, len(nombres))
+	for _, rawNombre := range nombres {
+		clave := strings.ToLower(strings.TrimSpace(rawNombre))
+		if clave == "" {
+			continue
+		}
+		var elegido *store.ChatAdjunto
+		for idx, item := range disponibles {
+			if item == nil {
+				continue
+			}
+			nombreItem := strings.ToLower(strings.TrimSpace(item.Nombre))
+			if nombreItem == clave || clave == fmt.Sprintf("adjunto_%d", idx+1) || clave == fmt.Sprintf("#%d", idx+1) {
+				elegido = item
+				break
+			}
+		}
+		if elegido == nil {
+			for _, item := range disponibles {
+				if item != nil && strings.Contains(strings.ToLower(item.Nombre), clave) {
+					elegido = item
+					break
+				}
+			}
+		}
+		if elegido == nil {
+			return nil, problemaFlujo(404, "adjunto_no_encontrado", "No encontré el archivo adjunto «"+recortar(rawNombre, 80)+"» en tu conversación con RIA.")
+		}
+		if vistos[elegido.ID] {
+			continue
+		}
+		vistos[elegido.ID] = true
+		f, ok := formatoAsignacion(elegido.Nombre, elegido.Tipo)
+		if !ok {
+			return nil, problemaFlujo(400, "tipo_no_adjuntable_tarea", "Los trabajos solo permiten adjuntar imágenes (JPG, PNG, WebP) o PDF como archivo; para archivos TXT, MD o CSV puedo copiar su texto en la descripción o el guion.")
+		}
+		datos, err := a.Store.LeerArchivoAdjunto(ctx, elegido.ID)
+		if err != nil || len(datos) == 0 || !validarMedioAdjunto(datos, f) || elegido.AutorID != p.ID {
+			return nil, problemaFlujo(400, "contenido_adjunto", "No pudimos validar el archivo «"+recortar(elegido.Nombre, 80)+"» para adjuntarlo a la tarea.")
+		}
+		resueltos = append(resueltos, elegido)
+	}
+	if len(resueltos) > disponiblesMax {
+		return nil, problemaFlujo(400, "cupo_adjuntos", fmt.Sprintf("Solo caben %d archivo(s) más en esta tarea.", disponiblesMax))
+	}
+	return resueltos, nil
 }
 
 func (a *API) prepararCrearTareaRIA(ctx context.Context, p *store.Perfil, raw json.RawMessage, ahora time.Time) (riaPropuesta, error) {
@@ -211,6 +279,13 @@ func (a *API) prepararCrearTareaRIA(ctx context.Context, p *store.Perfil, raw js
 	if f != nil {
 		return riaPropuesta{}, f
 	}
+	var adjuntosResueltos []*store.ChatAdjunto
+	if len(q.Adjuntos) > 0 {
+		adjuntosResueltos, e = a.resolverAdjuntosParaTareaRIA(ctx, p, q.Adjuntos, tipo.Reglas().AdjuntosMaximos)
+		if e != nil {
+			return riaPropuesta{}, e
+		}
+	}
 	datos.Titulo, datos.Guion = t.Titulo, t.Guion
 	partes := []string{"Crear tarea: " + t.Titulo, persona.Nombre, tipo.Nombre}
 	if t.Cliente != nil {
@@ -224,15 +299,40 @@ func (a *API) prepararCrearTareaRIA(ctx context.Context, p *store.Perfil, raw js
 	if datos.Guion != "" {
 		texto += "\nGuion: " + datos.Guion
 	}
-	return propuestaRIA(datos, texto)
+	var adjIDs []int64
+	if len(adjuntosResueltos) > 0 {
+		nombresAdj := make([]string, 0, len(adjuntosResueltos))
+		for _, adj := range adjuntosResueltos {
+			adjIDs = append(adjIDs, adj.ID)
+			nombresAdj = append(nombresAdj, adj.Nombre)
+		}
+		texto += "\nReferencias adjuntas: " + strings.Join(nombresAdj, ", ")
+	}
+	return propuestaRIA(crearTareaAccionRIA{entradaCrearTarea: datos, RIAAdjuntos: adjIDs}, texto)
 }
 
-func (a *API) ejecutarCrearTareaRIA(ctx context.Context, p *store.Perfil, datos entradaCrearTarea) (store.ResultadoAccionRIA, error) {
-	t, f := a.crearTareaCompartida(ctx, p, datos, false)
+func (a *API) ejecutarCrearTareaRIA(ctx context.Context, p *store.Perfil, datos crearTareaAccionRIA) (store.ResultadoAccionRIA, error) {
+	t, f := a.crearTareaCompartida(ctx, p, datos.entradaCrearTarea, false)
 	if f != nil {
 		return store.ResultadoAccionRIA{}, f
 	}
-	return store.ResultadoAccionRIA{Mensaje: "Listo, creé la tarea «" + recortar(t.Titulo, 120) + "».", Enlace: referenciaRutaRIA(t)}, nil
+	adjuntados := 0
+	var avisoAdjunto string
+	for _, adjID := range datos.RIAAdjuntos {
+		if _, err := a.copiarAdjuntoRIAAAsignacion(ctx, p, t, adjID); err != nil {
+			avisoAdjunto = " (no pude adjuntar uno de los archivos de referencia: " + errorHerramientaRIA(err) + ")"
+			break
+		}
+		adjuntados++
+	}
+	msg := "Listo, creé la tarea «" + recortar(t.Titulo, 120) + "»"
+	if adjuntados == 1 {
+		msg += " con 1 archivo de referencia"
+	} else if adjuntados > 1 {
+		msg += fmt.Sprintf(" con %d archivos de referencia", adjuntados)
+	}
+	msg += "." + avisoAdjunto
+	return store.ResultadoAccionRIA{Mensaje: msg, Enlace: referenciaRutaRIA(t)}, nil
 }
 
 func (a *API) prepararEditarTareaRIA(ctx context.Context, p *store.Perfil, raw json.RawMessage, ahora time.Time) (riaPropuesta, error) {
@@ -298,21 +398,72 @@ func (a *API) prepararEditarTareaRIA(ctx context.Context, p *store.Perfil, raw j
 		}
 		lineas = append(lineas, "Guion: "+v)
 	}
-	if len(campos) == 0 {
+	var adjIDs []int64
+	if len(q.Adjuntos) > 0 {
+		if t.Estado != store.EstadoTareaPendiente && t.Estado != store.EstadoTareaRechazada {
+			return riaPropuesta{}, problemaFlujo(409, "tarea_cerrada", "Solo puedes adjuntar referencias a tareas pendientes o devueltas.")
+		}
+		existentes, errList := a.Store.ListarAdjuntos(ctx, t.ID)
+		if errList != nil {
+			return riaPropuesta{}, errList
+		}
+		disponiblesMax := t.Tipo.Reglas().AdjuntosMaximos - len(existentes)
+		resueltos, errAdj := a.resolverAdjuntosParaTareaRIA(ctx, p, q.Adjuntos, disponiblesMax)
+		if errAdj != nil {
+			return riaPropuesta{}, errAdj
+		}
+		nombresAdj := make([]string, 0, len(resueltos))
+		for _, adj := range resueltos {
+			adjIDs = append(adjIDs, adj.ID)
+			nombresAdj = append(nombresAdj, adj.Nombre)
+		}
+		if len(nombresAdj) > 0 {
+			lineas = append(lineas, "Adjuntar referencias: "+strings.Join(nombresAdj, ", "))
+		}
+	}
+	if len(campos) == 0 && len(adjIDs) == 0 {
 		return riaPropuesta{}, store.ErrValidation
 	}
-	if _, f := a.editarTareaCompartida(ctx, p, t.ID, campos, true); f != nil {
-		return riaPropuesta{}, f
+	if len(campos) > 0 {
+		if _, f := a.editarTareaCompartida(ctx, p, t.ID, campos, true); f != nil {
+			return riaPropuesta{}, f
+		}
 	}
-	return propuestaRIA(camposTareaRIA{t.ID, campos}, strings.Join(lineas, "\n"))
+	return propuestaRIA(camposTareaRIA{ID: t.ID, Campos: campos, RIAAdjuntos: adjIDs}, strings.Join(lineas, "\n"))
 }
 
 func (a *API) ejecutarEditarTareaRIA(ctx context.Context, p *store.Perfil, q camposTareaRIA) (store.ResultadoAccionRIA, error) {
-	t, f := a.editarTareaCompartida(ctx, p, q.ID, q.Campos, false)
-	if f != nil {
-		return store.ResultadoAccionRIA{}, f
+	var t *store.Tarea
+	if len(q.Campos) > 0 {
+		var f *falloFlujo
+		t, f = a.editarTareaCompartida(ctx, p, q.ID, q.Campos, false)
+		if f != nil {
+			return store.ResultadoAccionRIA{}, f
+		}
+	} else {
+		var err error
+		t, err = a.Store.ObtenerTareaPorID(ctx, q.ID)
+		if err != nil {
+			return store.ResultadoAccionRIA{}, err
+		}
 	}
-	return store.ResultadoAccionRIA{Mensaje: "Listo, actualicé la tarea «" + recortar(t.Titulo, 120) + "».", Enlace: referenciaRutaRIA(t)}, nil
+	adjuntados := 0
+	var avisoAdjunto string
+	for _, adjID := range q.RIAAdjuntos {
+		if _, err := a.copiarAdjuntoRIAAAsignacion(ctx, p, t, adjID); err != nil {
+			avisoAdjunto = " (no pude adjuntar uno de los archivos: " + errorHerramientaRIA(err) + ")"
+			break
+		}
+		adjuntados++
+	}
+	msg := "Listo, actualicé la tarea «" + recortar(t.Titulo, 120) + "»"
+	if adjuntados == 1 {
+		msg += " y agregué 1 archivo de referencia"
+	} else if adjuntados > 1 {
+		msg += fmt.Sprintf(" y agregué %d archivos de referencia", adjuntados)
+	}
+	msg += "." + avisoAdjunto
+	return store.ResultadoAccionRIA{Mensaje: msg, Enlace: referenciaRutaRIA(t)}, nil
 }
 
 func notaRIA(txt string) (string, error) {

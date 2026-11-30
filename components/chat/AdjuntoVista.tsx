@@ -13,6 +13,7 @@ import styles from "./adjuntos.module.css";
 export interface AdjuntoVistaProps {
   adjunto: ChatAdjunto;
   propio?: boolean;
+  urlArchivo?: string;
 }
 
 // Tamaño legible: 820 B, 45,2 kB, 12,4 MB.
@@ -23,9 +24,9 @@ export function fmtPeso(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
-function urlDe(adjunto: ChatAdjunto): string {
+function urlDe(adjunto: ChatAdjunto, urlArchivo?: string): string {
   if (adjunto.tipo === "drive" && adjunto.url_externa) return adjunto.url_externa;
-  return api.urlAdjunto(adjunto.id);
+  return urlArchivo ?? api.urlAdjunto(adjunto.id);
 }
 
 const ETIQUETA_TIPO: Record<string, string> = {
@@ -36,9 +37,19 @@ const ETIQUETA_TIPO: Record<string, string> = {
   drive: "Carpeta de Drive",
 };
 
-export function AdjuntoVista({ adjunto, propio = false }: AdjuntoVistaProps) {
+function etiquetaDeArchivo(adjunto: ChatAdjunto): string {
+  if (adjunto.tipo !== "archivo") return ETIQUETA_TIPO[adjunto.tipo] ?? "Archivo";
+  const ext = adjunto.nombre.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return "PDF";
+  if (ext === "txt") return "TXT";
+  if (ext === "md") return "Markdown";
+  if (ext === "csv") return "CSV";
+  return "Archivo";
+}
+
+export function AdjuntoVista({ adjunto, propio = false, urlArchivo }: AdjuntoVistaProps) {
   const [zoom, setZoom] = useState(false);
-  const url = urlDe(adjunto);
+  const url = urlDe(adjunto, urlArchivo);
 
   useEffect(() => {
     if (!zoom) return;
@@ -136,7 +147,7 @@ export function AdjuntoVista({ adjunto, propio = false }: AdjuntoVistaProps) {
       <span className={styles.tarjetaTexto}>
         <strong className={styles.tarjetaNombre}>{adjunto.nombre}</strong>
         <em className={styles.tarjetaMeta}>
-          {ETIQUETA_TIPO[adjunto.tipo] ?? "Archivo"} · {fmtPeso(adjunto.tamano)}
+          {etiquetaDeArchivo(adjunto)} · {fmtPeso(adjunto.tamano)}
         </em>
       </span>
       <Download size={14} strokeWidth={1.9} aria-hidden="true" className={styles.tarjetaAccion} />

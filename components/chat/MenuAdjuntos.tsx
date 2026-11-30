@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api, type ApiError } from "@/lib/api";
+import { validarArchivoRIA } from "@/lib/ria";
 import { type DialogoPicker, traducirErrorGooglePicker } from "@/lib/google-picker";
 import { abrirSelectorGoogleDrive } from "@/components/PickerDriveCliente";
 import { usePerfilActual } from "@/components/AppShell";
@@ -28,10 +29,11 @@ export interface ArchivoNuevo {
 
 export interface MenuAdjuntosProps {
   onArchivos: (archivos: ArchivoNuevo[]) => void;
-  onDrive: (nombre: string, url: string) => void;
+  onDrive?: (nombre: string, url: string) => void;
   onError: (mensaje: string) => void;
   deshabilitado?: boolean;
   esAdmin?: boolean;
+  modo?: "chat" | "ria";
 }
 
 const MAX_MB = 20;
@@ -51,7 +53,9 @@ export function MenuAdjuntos({
   onError,
   deshabilitado = false,
   esAdmin,
+  modo = "chat",
 }: MenuAdjuntosProps) {
+  const esRIA = modo === "ria";
   const perfil = usePerfilActual();
   const puedeUsarPicker = esAdmin ?? Boolean(perfil?.es_admin);
 
@@ -229,7 +233,7 @@ export function MenuAdjuntos({
             onError("No pudimos leer esa carpeta o archivo de Google Drive.");
             return;
           }
-          onDrive(doc.nombre, doc.url);
+          onDrive?.(doc.nombre, doc.url);
           setAbierto(false);
           setModoDrive(false);
           requestAnimationFrame(() => masBotonRef.current?.focus());
@@ -254,7 +258,13 @@ export function MenuAdjuntos({
     const archivos: ArchivoNuevo[] = [];
     const errores: string[] = [];
     for (const archivo of Array.from(lista)) {
-      if (archivo.size > MAX_MB * 1024 * 1024) {
+      if (esRIA) {
+        const err = validarArchivoRIA(archivo);
+        if (err) {
+          errores.push(err);
+          continue;
+        }
+      } else if (archivo.size > MAX_MB * 1024 * 1024) {
         errores.push(`${archivo.name} supera ${MAX_MB} MB.`);
         continue;
       }
@@ -266,7 +276,7 @@ export function MenuAdjuntos({
   };
 
   const seleccionarCarpeta = (carpeta: CarpetaAutorizada) => {
-    onDrive(carpeta.nombre, carpeta.url);
+    onDrive?.(carpeta.nombre, carpeta.url);
     setModoDrive(false);
     setAbierto(false);
   };
@@ -279,7 +289,7 @@ export function MenuAdjuntos({
       return;
     }
     const nombre = driveNombre.trim() || "Carpeta de Drive";
-    onDrive(nombre, url);
+    onDrive?.(nombre, url);
     setDriveNombre("");
     setDriveURL("");
     setErrorPegar("");
@@ -322,8 +332,25 @@ export function MenuAdjuntos({
       </button>
 
       {abierto && (
-        <div className={styles.popover} role="menu" aria-label="Adjuntar al chat">
-          {!modoDrive ? (
+        <div className={styles.popover} role="menu" aria-label={esRIA ? "Adjuntar a RIA" : "Adjuntar al chat"}>
+          {esRIA ? (
+            <>
+              <button type="button" className={styles.opcion} role="menuitem" onClick={() => inputImagenes.current?.click()}>
+                <ImageIcon size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Imágenes
+                  <em className={styles.opcionAyuda}>JPG, PNG o WebP · hasta 10 MB</em>
+                </span>
+              </button>
+              <button type="button" className={styles.opcion} role="menuitem" onClick={() => inputArchivos.current?.click()}>
+                <Paperclip size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Documentos y texto
+                  <em className={styles.opcionAyuda}>PDF, TXT, MD o CSV · hasta 10 MB</em>
+                </span>
+              </button>
+            </>
+          ) : !modoDrive ? (
             <>
               <button type="button" className={styles.opcion} role="menuitem" onClick={() => inputImagenes.current?.click()}>
                 <ImageIcon size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -512,7 +539,7 @@ export function MenuAdjuntos({
       <input
         ref={inputImagenes}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
+        accept={esRIA ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,image/gif"}
         multiple
         hidden
         onChange={(e) => {
@@ -520,19 +547,22 @@ export function MenuAdjuntos({
           e.target.value = "";
         }}
       />
-      <input
-        ref={inputVideos}
-        type="file"
-        accept="video/mp4,video/webm,video/quicktime"
-        hidden
-        onChange={(e) => {
-          escoger(e.target.files);
-          e.target.value = "";
-        }}
-      />
+      {!esRIA && (
+        <input
+          ref={inputVideos}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime"
+          hidden
+          onChange={(e) => {
+            escoger(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      )}
       <input
         ref={inputArchivos}
         type="file"
+        accept={esRIA ? ".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" : undefined}
         multiple
         hidden
         onChange={(e) => {

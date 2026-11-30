@@ -19,11 +19,93 @@ const modeloRIAPrincipal = "openrouter/particle-ai/particle-1:free"
 const modeloRIARespaldo = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 const baseNVIDIA = "https://integrate.api.nvidia.com/v1"
 
+type riaImagenURL struct {
+	URL string `json:"url"`
+}
+type riaParteContenido struct {
+	Tipo      string        `json:"type"`
+	Texto     string        `json:"text,omitempty"`
+	ImagenURL *riaImagenURL `json:"image_url,omitempty"`
+}
 type riaMensajeModelo struct {
-	Rol    string       `json:"role"`
-	Texto  string       `json:"content"`
-	Tools  []riaLlamada `json:"tool_calls,omitempty"`
-	ToolID string       `json:"tool_call_id,omitempty"`
+	Rol    string              `json:"role"`
+	Texto  string              `json:"content"`
+	Partes []riaParteContenido `json:"-"`
+	Tools  []riaLlamada        `json:"tool_calls,omitempty"`
+	ToolID string              `json:"tool_call_id,omitempty"`
+}
+
+func (m riaMensajeModelo) MarshalJSON() ([]byte, error) {
+	if len(m.Partes) > 0 {
+		return json.Marshal(struct {
+			Rol    string              `json:"role"`
+			Partes []riaParteContenido `json:"content"`
+			Tools  []riaLlamada        `json:"tool_calls,omitempty"`
+			ToolID string              `json:"tool_call_id,omitempty"`
+		}{
+			Rol:    m.Rol,
+			Partes: m.Partes,
+			Tools:  m.Tools,
+			ToolID: m.ToolID,
+		})
+	}
+	return json.Marshal(struct {
+		Rol    string       `json:"role"`
+		Texto  string       `json:"content"`
+		Tools  []riaLlamada `json:"tool_calls,omitempty"`
+		ToolID string       `json:"tool_call_id,omitempty"`
+	}{
+		Rol:    m.Rol,
+		Texto:  m.Texto,
+		Tools:  m.Tools,
+		ToolID: m.ToolID,
+	})
+}
+
+func (m *riaMensajeModelo) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Rol     string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+		Tools   []riaLlamada    `json:"tool_calls,omitempty"`
+		ToolID  string          `json:"tool_call_id,omitempty"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	m.Rol = raw.Rol
+	m.Tools = raw.Tools
+	m.ToolID = raw.ToolID
+	m.Texto = ""
+	m.Partes = nil
+	trimmed := bytes.TrimSpace(raw.Content)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil
+	}
+	if trimmed[0] == '[' {
+		if err := json.Unmarshal(trimmed, &m.Partes); err != nil {
+			return err
+		}
+		var textos []string
+		for _, p := range m.Partes {
+			if p.Tipo == "text" && p.Texto != "" {
+				textos = append(textos, p.Texto)
+			}
+		}
+		m.Texto = strings.Join(textos, "\n")
+		return nil
+	}
+	return json.Unmarshal(trimmed, &m.Texto)
+}
+
+func mensajesTienenImagenesRIA(mensajes []riaMensajeModelo) bool {
+	for _, msg := range mensajes {
+		for _, p := range msg.Partes {
+			if p.Tipo == "image_url" && p.ImagenURL != nil && p.ImagenURL.URL != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 type riaFuncion struct {
 	Nombre string `json:"name"`
@@ -50,6 +132,7 @@ type riaDecision struct {
 }
 
 var errRIAToolsNoAdmitidas = errors.New("el proveedor rechazó las herramientas")
+var errRIAVisionNoAdmitida = errors.New("el proveedor rechazó imágenes")
 
 type riaProveedor struct {
 	base, clave, modelo string
@@ -123,11 +206,15 @@ func (m riaModelo) elegirProveedor(ctx context.Context, mensajes []riaMensajeMod
 	if len(claves) == 0 {
 		return d, nil, err
 	}
+	conImagen := mensajesTienenImagenesRIA(mensajes)
 	inicio := int((turnoNVIDIA.Add(1) - 1) % uint64(len(claves)))
 	sinTools := false
 	for i := range claves {
 		p := m.respaldo
 		p.clave = claves[(inicio+i)%len(claves)]
+		if conImagen && p.espera < 22*time.Second {
+			p.espera = 22 * time.Second
+		}
 		if limite, ok := ctx.Deadline(); ok {
 			cuota := time.Until(limite) / time.Duration(len(claves)-i)
 			if cuota > 0 && cuota < p.espera {
@@ -201,8 +288,13 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		if len(tools) > 0 && (res.StatusCode == 400 || res.StatusCode == 422 || res.StatusCode == 501) {
-			return fail(errRIAToolsNoAdmitidas)
+		if res.StatusCode == 400 || res.StatusCode == 415 || res.StatusCode == 422 || res.StatusCode == 501 {
+			if len(tools) > 0 && res.StatusCode != 415 {
+				return fail(errRIAToolsNoAdmitidas)
+			}
+			if mensajesTienenImagenesRIA(mensajes) {
+				return fail(errRIAVisionNoAdmitida)
+			}
 		}
 		return fail(fmt.Errorf("estado del proveedor: %d", res.StatusCode))
 	}
@@ -245,6 +337,9 @@ func (m riaModelo) leer(ctx context.Context, p riaProveedor, mensajes []riaMensa
 			info := strings.ToLower(string(d.Error))
 			if len(tools) > 0 && (strings.Contains(info, "tool") || strings.Contains(info, "function calling")) {
 				return fail(errRIAToolsNoAdmitidas)
+			}
+			if mensajesTienenImagenesRIA(mensajes) && (strings.Contains(info, "image") || strings.Contains(info, "vision") || strings.Contains(info, "multimodal")) {
+				return fail(errRIAVisionNoAdmitida)
 			}
 			return fail(errors.New("error del proveedor durante SSE"))
 		}

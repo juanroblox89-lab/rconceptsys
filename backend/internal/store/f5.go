@@ -44,6 +44,10 @@ const (
 	AdjuntoAudio   = "audio"
 	AdjuntoArchivo = "archivo"
 	AdjuntoDrive   = "drive"
+
+	// Marcadores privados en url_externa para adjuntos de RIA guardados en chat_adjuntos.
+	MarcaRIABorrador = "ria:borrador"
+	MarcaRIAMensaje  = "ria:msg"
 )
 
 // ChatAdjunto es un archivo, audio, video o carpeta de Drive de un mensaje.
@@ -68,6 +72,11 @@ type ChatAdjunto struct {
 // Descargable indica si el adjunto se puede servir desde el backend.
 func (a *ChatAdjunto) Descargable() bool {
 	return a != nil && a.PurgadoEn == nil && a.StoragePath != nil && *a.StoragePath != ""
+}
+
+// EsDeRIA indica si el registro pertenece a una conversación privada de RIA.
+func (a *ChatAdjunto) EsDeRIA() bool {
+	return a != nil && a.URLExterna != nil && strings.HasPrefix(*a.URLExterna, "ria:")
 }
 
 // AsignacionResumen es una asignación (tarea) con la marca de novedad vista por el admin.
@@ -199,6 +208,7 @@ type StoreF5 interface {
 
 	// Chat con adjuntos
 	GuardarAdjuntoChat(ctx context.Context, autorID, tipo, nombre, mime string, tamano int64, duracionSeg *int, datos []byte) (*ChatAdjunto, error)
+	GuardarAdjuntoRIA(ctx context.Context, autorID, tipo, nombre, mime, storageMime string, tamano int64, datos []byte) (*ChatAdjunto, error)
 	GuardarAdjuntoDrive(ctx context.Context, autorID, nombre, url string) (*ChatAdjunto, error)
 	ObtenerAdjuntoChat(ctx context.Context, id int64) (*ChatAdjunto, error)
 	LeerArchivoAdjunto(ctx context.Context, id int64) ([]byte, error)

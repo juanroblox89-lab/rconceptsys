@@ -61,7 +61,7 @@ func (m *MemoryStore) EnviarChat(_ context.Context, autorID, cuerpo string, resp
 	vistos := make(map[int64]bool, len(adjuntos))
 	for _, id := range adjuntos {
 		a := m.adjuntos[id]
-		if vistos[id] || a == nil || a.AutorID != autorID || a.MensajeID != nil || a.PurgadoEn != nil {
+		if vistos[id] || a == nil || a.AutorID != autorID || a.MensajeID != nil || a.PurgadoEn != nil || a.EsDeRIA() {
 			return nil, ErrValidation
 		}
 		vistos[id] = true

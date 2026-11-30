@@ -277,6 +277,10 @@ func (a *API) handleGetChatAdjuntoArchivo(w http.ResponseWriter, r *http.Request
 		ResponderError(w, http.StatusInternalServerError, "error_adjunto", "No se pudo consultar el archivo.")
 		return
 	}
+	if adjunto.EsDeRIA() {
+		faltaAdjunto(w)
+		return
+	}
 	yo := UsuarioDesdeContexto(r.Context())
 	if adjunto.MensajeID == nil {
 		if adjunto.AutorID != yo.ID {

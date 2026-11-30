@@ -191,6 +191,10 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("GET /api/yo/apariencia/fondo/{archivo}", a.MiddlewareAuth(a.handleMedioApariencia, true, false))
 	mux.HandleFunc("GET /api/ria", a.MiddlewareAuth(a.handleHistorialRIA, true, false))
 	mux.HandleFunc("POST /api/ria", a.MiddlewareAuth(a.handleRIA, true, false))
+	mux.HandleFunc("POST /api/ria/subidas", a.MiddlewareAuth(a.handleReservarSubidaRIA, true, false))
+	mux.HandleFunc("PUT /api/ria/subidas/{subida}/partes/{parte}", a.MiddlewareAuth(a.handleParteSubidaRIA, true, false))
+	mux.HandleFunc("POST /api/ria/subidas/{subida}/finalizar", a.MiddlewareAuth(a.handleFinalizarSubidaRIA, true, false))
+	mux.HandleFunc("GET /api/ria/adjuntos/{id}/archivo", a.MiddlewareAuth(a.handleGetRIAAdjuntoArchivo, true, false))
 	mux.HandleFunc("GET /api/ria/acciones", a.MiddlewareAuth(a.handleListarAccionesRIA, true, false))
 	mux.HandleFunc("POST /api/ria/acciones/{id}/confirmar", a.MiddlewareAuth(a.handleConfirmarAccionRIA, true, false))
 	mux.HandleFunc("POST /api/ria/acciones/{id}/cancelar", a.MiddlewareAuth(a.handleCancelarAccionRIA, true, false))
@@ -687,6 +691,12 @@ func (a *API) handlePostChat(w http.ResponseWriter, r *http.Request) {
 	if len(req.Adjuntos) > 10 {
 		ResponderError(w, http.StatusBadRequest, "mensaje_invalido", "Puedes adjuntar máximo 10 archivos por mensaje.")
 		return
+	}
+	for _, id := range req.Adjuntos {
+		if adj, err := a.Store.ObtenerAdjuntoChat(r.Context(), id); err != nil || adj.EsDeRIA() {
+			ResponderError(w, http.StatusBadRequest, "mensaje_invalido", "La cita o alguno de los adjuntos ya no está disponible.")
+			return
+		}
 	}
 
 	msg, err := a.Store.EnviarChat(r.Context(), yo.ID, c, req.Respuesta, req.Adjuntos, req.TareaID)

@@ -29,9 +29,9 @@ func respuestaAyudaRIA(pregunta string, admin bool) string {
 		return "1. Abre /personalizacion y elige **Claro**, **Oscuro** o **Sistema**.\n2. En **Tema**, elige RConcept o Glass y revisa la vista previa.\n3. Pulsa **Guardar apariencia** para conservar tus cambios."
 	case "cómo adjunto archivos":
 		if admin {
-			return "Abre /trabajos/nuevo o edita un trabajo pendiente desde /asignaciones. En **Adjuntos**, selecciona los archivos y guarda la asignación. En el chat del equipo puedes usar el botón de adjuntos junto al campo de texto."
+			return "En esta conversación puedes adjuntar imágenes (JPG, PNG, WebP), PDF y archivos de texto (TXT, MD, CSV) usando el botón **+**, arrastrando o pegando una imagen (hasta 5 archivos de 10 MB cada uno). Para trabajos, abre /trabajos/nuevo o edita uno pendiente desde /asignaciones y usa **Adjuntos**."
 		}
-		return "En el chat del equipo, usa el botón de **adjuntos** junto al campo de texto y elige qué quieres compartir. Para consultar archivos de una asignación, ve a /tareas y abre **Ver trabajo → Adjuntos**."
+		return "En esta conversación puedes adjuntar imágenes (JPG, PNG, WebP), PDF y archivos de texto (TXT, MD, CSV) con el botón **+**, arrastrando o pegando una imagen (hasta 5 archivos de 10 MB cada uno). En el chat del equipo usa el botón **+** junto al campo de texto, y para archivos de un trabajo abre **Ver trabajo → Adjuntos** en /tareas."
 	case "cómo configuro mis avisos":
 		return "En /configuracion puedes elegir los tipos de avisos, silenciar el chat y configurar un horario de silencio. Las menciones siempre aparecen en tu bandeja."
 	}

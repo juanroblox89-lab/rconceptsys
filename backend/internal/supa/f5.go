@@ -500,6 +500,39 @@ func (s *SupabaseStore) GuardarAdjuntoChat(ctx context.Context, autorID, tipo, n
 	return convertirAdjunto(&rows[0]), nil
 }
 
+func (s *SupabaseStore) GuardarAdjuntoRIA(ctx context.Context, autorID, tipo, nombre, mime, storageMime string, tamano int64, datos []byte) (*store.ChatAdjunto, error) {
+	if tipo != store.AdjuntoImagen && tipo != store.AdjuntoArchivo {
+		return nil, fmt.Errorf("%w: tipo de adjunto no válido para RIA", store.ErrValidation)
+	}
+	if strings.TrimSpace(storageMime) == "" {
+		storageMime = mime
+	}
+	objectPath := fmt.Sprintf("ria/%s/%s-%s", autorID, rand.Text(), sanitizarNombre(nombre))
+	if err := s.client.UploadStorage(ctx, "chat", objectPath, datos, storageMime); err != nil {
+		return nil, err
+	}
+
+	payload := map[string]any{
+		"autor_id":     autorID,
+		"tipo":         tipo,
+		"nombre":       strings.TrimSpace(nombre),
+		"mime":         mime,
+		"tamano":       tamano,
+		"storage_path": objectPath,
+		"url_externa":  store.MarcaRIABorrador,
+	}
+	q := url.Values{}
+	q.Set("select", "*")
+	var rows []dbAdjunto
+	if err := s.client.REST(ctx, "POST", "chat_adjuntos", q, payload, "return=representation", &rows); err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, store.ErrValidation
+	}
+	return convertirAdjunto(&rows[0]), nil
+}
+
 // GuardarAdjuntoDrive registra una carpeta de Drive compartida en el chat.
 func (s *SupabaseStore) GuardarAdjuntoDrive(ctx context.Context, autorID, nombre, enlaceDrive string) (*store.ChatAdjunto, error) {
 	limpio := strings.TrimSpace(nombre)
@@ -586,7 +619,7 @@ func (s *SupabaseStore) EnlazarAdjuntosMensaje(ctx context.Context, mensajeID in
 	}
 	for _, id := range ids {
 		a, err := s.ObtenerAdjuntoChat(ctx, id)
-		if err != nil || a.AutorID != autorID || a.MensajeID != nil {
+		if err != nil || a.AutorID != autorID || a.MensajeID != nil || a.EsDeRIA() {
 			return nil, fmt.Errorf("%w: adjunto no válido", store.ErrValidation)
 		}
 	}

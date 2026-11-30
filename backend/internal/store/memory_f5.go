@@ -243,6 +243,44 @@ func (m *MemoryStore) GuardarAdjuntoChat(ctx context.Context, autorID, tipo, nom
 	return &copia, nil
 }
 
+func (m *MemoryStore) GuardarAdjuntoRIA(ctx context.Context, autorID, tipo, nombre, mime, _ string, tamano int64, datos []byte) (*ChatAdjunto, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, ok := m.perfiles[autorID]; !ok {
+		return nil, ErrNotFound
+	}
+	if tipo != AdjuntoImagen && tipo != AdjuntoArchivo {
+		return nil, fmt.Errorf("%w: tipo de adjunto no válido para RIA", ErrValidation)
+	}
+
+	id := m.nextAdjuntoID
+	m.nextAdjuntoID++
+	ahora := time.Now()
+	path := fmt.Sprintf("ria/%s/%d", autorID, id)
+	marca := MarcaRIABorrador
+
+	a := &ChatAdjunto{
+		ID:          id,
+		AutorID:     autorID,
+		Tipo:        tipo,
+		Nombre:      strings.TrimSpace(nombre),
+		Mime:        mime,
+		Tamano:      tamano,
+		StoragePath: &path,
+		URLExterna:  &marca,
+		CreadoEn:    ahora,
+	}
+	m.adjuntos[id] = a
+	if len(datos) > 0 {
+		cp := make([]byte, len(datos))
+		copy(cp, datos)
+		m.archivosAdjuntos[id] = cp
+	}
+	copia := *a
+	return &copia, nil
+}
+
 // GuardarAdjuntoDrive registra una carpeta de Drive compartida en el chat.
 func (m *MemoryStore) GuardarAdjuntoDrive(ctx context.Context, autorID, nombre, url string) (*ChatAdjunto, error) {
 	m.mu.Lock()
