@@ -84,10 +84,9 @@ export function Pestanas({
   };
 
   return (
-    <div className={`rc-escena-vidrio rc-escena-vidrio--bloque rc-pestanas-marco ${envoltorioClassName}`.trim()}>
-      <span className="rc-mancha rc-mancha--azul" aria-hidden="true" />
+    <div className={`rc-pestanas-marco ${envoltorioClassName}`.trim()}>
       <div
-        className={`rc-tabs rc-vidrio ${className}`.trim()}
+        className={`rc-tabs ${className}`.trim()}
         ref={barra}
         onScroll={medir}
         role="tablist"
@@ -114,8 +113,8 @@ export function Pestanas({
           );
         })}
       </div>
-      {bordes.antes && <button type="button" className="rc-pestanas-flecha rc-pestanas-flecha--antes" aria-label="Ver pestañas anteriores" onClick={() => desplazar(-1)}><ChevronLeft size={15} aria-hidden="true" /></button>}
-      {bordes.despues && <button type="button" className="rc-pestanas-flecha rc-pestanas-flecha--despues" aria-label="Ver más pestañas" onClick={() => desplazar(1)}><ChevronRight size={15} aria-hidden="true" /></button>}
+      {bordes.antes && <button type="button" className="rc-pestanas-flecha rc-pestanas-flecha--antes" aria-label="Ver pestañas anteriores" onClick={() => desplazar(-1)}><ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /></button>}
+      {bordes.despues && <button type="button" className="rc-pestanas-flecha rc-pestanas-flecha--despues" aria-label="Ver más pestañas" onClick={() => desplazar(1)}><ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" /></button>}
     </div>
   );
 }

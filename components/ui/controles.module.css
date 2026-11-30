@@ -10,7 +10,7 @@
 .lista li[data-activo=true] { background: var(--rc-superficie-hundida); }
 .lista li[aria-selected=true] { color: var(--rc-azul-texto); font-weight: 600; }
 .lista li[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
-.etiqueta { font-size: var(--rc-fs-secundario); color: var(--rc-texto-secundario); font-weight: 550; }
+.etiqueta { font-size: 13px; line-height: 18px; color: var(--rc-texto); font-weight: 600; }
 .fecha, .hora { display: grid; gap: 4px; min-width: 0; }
 .fecha .control { position: relative; }
 .fechaNativa { appearance: none; opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -32,3 +32,8 @@
 
 .selectorIdentidad { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .selectorIdentidad > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+@media (max-width: 767px) {
+  .control { min-height: 44px; font-size: 16px; }
+  .moneda input { font-size: 16px; }
+}

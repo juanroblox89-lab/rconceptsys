@@ -76,21 +76,21 @@ export default function PendientePage() {
         <div className={styles.actions}>
           <Boton
             type="button"
-            variante="vidrio"
+            variante="primario"
             onClick={verificarManual}
             cargando={comprobando}
-            envoltorioClassName="rc-escena-vidrio--bloque"
-            style={{ width: "100%" }}
+            textoCargando="Comprobando..."
+            className={styles.primaryBtn}
           >
-            <RefreshCw size={15} strokeWidth={1.75} className={comprobando ? styles.spin : ""} style={{ marginRight: 6 }} />
-            {comprobando ? "Comprobando..." : "Comprobar ahora"}
+            <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+            Comprobar ahora
           </Boton>
 
           <Boton
             type="button"
             variante="secundario"
             onClick={cerrarSesion}
-            style={{ width: "100%" }}
+            className={styles.secondaryBtn}
           >
             Cerrar sesión
           </Boton>

@@ -249,8 +249,9 @@
 
 .bandejaReviewGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: var(--rc-esp-12);
+  align-items: stretch;
 }
 
 .reviewCard {
@@ -261,8 +262,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--rc-esp-10);
+  height: 100%;
   border: 1px solid var(--rc-gris-100);
-  border-left: 3px solid var(--rc-azul-texto);
+  border-left: 3px solid var(--rc-acento-solido);
   min-width: 0;
 }
 
@@ -474,9 +476,10 @@
 
 .reviewValorMonto {
   font-weight: var(--rc-fw-bold);
-  color: var(--rc-verde-texto);
+  color: var(--rc-exito-texto);
   font-variant-numeric: tabular-nums;
   font-size: var(--rc-fs-cuerpo);
+  white-space: nowrap;
 }
 
 .reviewAcciones {

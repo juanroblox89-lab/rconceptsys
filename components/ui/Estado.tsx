@@ -2,7 +2,7 @@
 
 import React from "react";
 
-export type EstadoVariante = "pendiente" | "aprobado" | "suspendido" | "error";
+export type EstadoVariante = "pendiente" | "aprobado" | "suspendido" | "error" | "acento" | "neutro";
 
 export interface EstadoProps extends React.HTMLAttributes<HTMLSpanElement> {
   variante: EstadoVariante;
@@ -14,6 +14,8 @@ const CONFIG_PUNTOS: Record<EstadoVariante, { punto: string; textoDefault: strin
   aprobado: { punto: "verde", textoDefault: "Aprobado" },
   suspendido: { punto: "gris", textoDefault: "Suspendido" },
   error: { punto: "rojo", textoDefault: "Error" },
+  acento: { punto: "azul", textoDefault: "Por revisar" },
+  neutro: { punto: "gris", textoDefault: "Inactivo" },
 };
 
 export function Estado({

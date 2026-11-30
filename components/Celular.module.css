@@ -3,7 +3,7 @@
 .campo :global(.rc-select-contenedor),
 .campo :global(.rc-input-contenedor) { width: 100%; }
 .campo select,.campo input { width: 100%; min-width: 0; }
-.etiqueta { font-size: var(--rc-fs-etiqueta); line-height: var(--rc-lh-etiqueta); font-weight: var(--rc-fw-medio); color: var(--rc-gris-700); }
+.etiqueta { font-size: 13px; line-height: 18px; font-weight: var(--rc-fw-semibold); color: var(--rc-texto); }
 
 /* Uso en Ajustes (sección dentro de una página) */
 .form { padding: var(--rc-esp-16); display: grid; gap: var(--rc-esp-12); align-items: start; border-radius: var(--rc-radio-xl); background: var(--rc-superficie); box-shadow: var(--rc-elev-relieve-md); width: 100%; }

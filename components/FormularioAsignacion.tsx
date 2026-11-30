@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import type { Cliente, Perfil, Pieza, ReferenciaDriveTrabajo, Tarea, TipoTrabajo } from "@/lib/types";
 import { Boton } from "@/components/ui/Boton";
 import { Campo } from "@/components/ui/Campo";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { SelectorCarpetaTrabajo } from "./SelectorCarpetaTrabajo";
 import { AdjuntosGuardados, EditorAdjuntos } from "./AdjuntosAsignacion";
 import { adjuntos, subirAdjunto, type AdjuntoLocal } from "@/lib/adjuntos-asignacion";
@@ -31,11 +32,12 @@ function ajustarAlturaGuion(campo: HTMLTextAreaElement) {
   campo.style.height = `${campo.scrollHeight + borde}px`;
 }
 
-export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onGuardar }: {
-  tarea?: Tarea; personaInicial?: string; onCerrar: () => void; onGuardar: (t: Tarea) => void;
+export function FormularioAsignacion({ tarea, personaInicial = "", clienteInicial = "", onCerrar, onGuardar }: {
+  tarea?: Tarea; personaInicial?: string; clienteInicial?: string; onCerrar: () => void; onGuardar: (t: Tarea) => void;
 }) {
   const [catalogo, setCatalogo] = useState<{ clientes: Cliente[]; personas: Perfil[]; tipos: TipoTrabajo[]; piezas: Pieza[] } | null>(null);
-  const [cliente, setCliente] = useState(String(tarea?.cliente_id ?? ""));
+  const [cliente, setCliente] = useState(String(tarea?.cliente_id ?? clienteInicial));
+  const clienteInicialAplicado = useRef(false);
   const [persona, setPersona] = useState(tarea?.asignado_a ?? personaInicial);
   const [tipo, setTipo] = useState(String(tarea?.tipo_id ?? ""));
   const [pieza, setPieza] = useState("");
@@ -99,7 +101,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
       referenciasEditadas ||
       locales.length > 0 ||
       grabando
-    : cliente !== "" ||
+    : cliente !== clienteInicial ||
       persona !== personaInicial ||
       tipo !== "" ||
       pieza !== "" ||
@@ -131,11 +133,42 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
     let vigente = true;
     Promise.all([api.adminGetClientes(), api.adminGetMiembros("aprobado"), api.adminGetTrabajos(), api.adminGetPiezas().catch(() => [])])
       .then(([clientes, personas, tipos, piezas]) => {
-        if (vigente) setCatalogo({ clientes: clientes ?? [], personas: (personas ?? []).filter((p) => !p.es_admin), tipos: tipos ?? [], piezas: piezas ?? [] });
+        if (!vigente) return;
+        const listaClientes = clientes ?? [];
+        setCatalogo({ clientes: listaClientes, personas: (personas ?? []).filter((p) => !p.es_admin), tipos: tipos ?? [], piezas: piezas ?? [] });
+        if (!tarea && clienteInicial && !clienteInicialAplicado.current) {
+          clienteInicialAplicado.current = true;
+          const encontrado = listaClientes.find((c) => String(c.id) === clienteInicial && c.activo);
+          if (encontrado) {
+            const automatica = referenciaDelCliente(encontrado);
+            if (automatica) {
+              setReferencias([automatica]);
+              setIndiceAutomatico(0);
+              const ticket = ++solicitudRefCliente.current;
+              void resolverReferenciaDriveSeleccionada(automatica).then((resuelta) => {
+                if (!vigenteRef.current || solicitudRefCliente.current !== ticket) return;
+                if (resuelta.nombre === automatica.nombre && !resuelta.ruta) return;
+                setReferencias((actuales) =>
+                  actuales.map((r) =>
+                    r.id === automatica.id
+                      ? {
+                          ...r,
+                          nombre: resuelta.nombre,
+                          url: resuelta.url,
+                          tipo: resuelta.tipo,
+                          ...(resuelta.ruta ? { ruta: resuelta.ruta } : {}),
+                        }
+                      : r,
+                  ),
+                );
+              });
+            }
+          }
+        }
       })
       .catch(() => { if (vigente) setError("No pudimos cargar los datos de asignación."); });
     return () => { vigente = false; };
-  }, [intento]);
+  }, [intento, tarea, clienteInicial]);
 
   const clienteActual = catalogo?.clientes.find((c) => String(c.id) === cliente) ?? tarea?.cliente;
   function elegirCliente(nuevo?: Cliente) {
@@ -265,8 +298,13 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
     } finally { setOcupado(false); }
   }
 
-  return <form onSubmit={guardar} className={styles.form}>
-      {!catalogo ? <p className={styles.ayuda}>{error ? <Boton variante="secundario" onClick={() => { setError(""); setIntento(intento + 1); }}>Reintentar</Boton> : "Cargando datos…"}</p> : alta ? <>
+  return <form onSubmit={guardar} className={styles.form} onKeyDown={(e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && catalogo && !ocupado && !grabando) {
+        e.preventDefault();
+        e.currentTarget.requestSubmit();
+      }
+    }}>
+      {!catalogo ? (error ? <div><Boton variante="secundario" onClick={() => { setError(""); setIntento(intento + 1); }}>Reintentar</Boton></div> : <Esqueleto filas={5} />) : alta ? <>
         <Campo etiqueta="Nombre del cliente" required maxLength={80} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         <p className={styles.ayuda}>Tu asignación no se perderá.</p>
       </> : <>
@@ -288,7 +326,7 @@ export function FormularioAsignacion({ tarea, personaInicial = "", onCerrar, onG
            <RelojEsfera etiqueta="Hora límite (Bogotá)" valor={hora} onCambio={setHora} permiteVacio={!reglas.requiere_hora_limite} disabled={ocupado} />
          </div>
         <SelectorCarpetaTrabajo key={cliente} clienteId={clienteActual?.id} valor={referencias} onChange={cambiarReferencias} deshabilitado={ocupado} />
-        <Campo como="textarea" filas={5} etiqueta="Especificaciones" placeholder="En este video, coge los medios de..." required maxLength={1000} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+        <Campo como="textarea" filas={5} etiqueta="Especificaciones" placeholder="Indica qué tomas, formato o referencias usar…" required maxLength={1000} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
         {reglas.permite_guion && <div className={styles.guionEditor}>
           <Boton variante="secundario" tamano="sm" className={styles.guionAccion} aria-expanded={guionAbierto}
             aria-controls={`${guionId}-editor`} onClick={() => setGuionAbierto(!guionAbierto)}>

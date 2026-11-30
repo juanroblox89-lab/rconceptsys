@@ -121,7 +121,7 @@ export function AdjuntoVista({ adjunto, propio = false }: AdjuntoVistaProps) {
             title={`Abrir ${adjunto.nombre} en Drive`}
           >
             <span>Abrir carpeta</span>
-            <ExternalLink size={13} strokeWidth={1.9} aria-hidden="true" />
+            <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
           </EnlaceExterno>
         )}
       </div>

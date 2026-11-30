@@ -71,26 +71,21 @@
   }
 }
 
-/* Foco visible unificado para navegación por teclado (solo enlaces y botones; los campos de formulario usan su propia elevación neumórfica) */
+/* Foco visible unificado para navegación por teclado (enlaces, botones y controles interactivos; contenedores -1 como diálogos no muestran anillo exterior) */
 a:focus-visible,
 button:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--rc-azul);
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--rc-acento-solido);
   outline-offset: 2px;
 }
 
-/* Eliminar outline nativo y forzado en todos los inputs, selects y textareas */
-input,
-select,
-textarea,
-input:focus,
-input:focus-visible,
-select:focus,
-select:focus-visible,
-textarea:focus,
-textarea:focus-visible {
-  outline: none !important;
-  outline-offset: 0 !important;
+/* Solo los campos dentro de contenedores con anillo propio omiten el outline nativo */
+.rc-input-contenedor input:focus,
+.rc-input-contenedor input:focus-visible,
+.rc-select-contenedor select:focus,
+.rc-select-contenedor select:focus-visible {
+  outline: none;
+  outline-offset: 0;
 }
 
 /* Interacciones táctiles móviles */

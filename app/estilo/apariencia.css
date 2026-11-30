@@ -2,57 +2,108 @@
 /* El valor de color-scheme alimenta light-dark() sin duplicar la paleta. */
 html:root {
   color-scheme: light;
-  --rc-superficie: var(--rc-personal-fondo, light-dark(#eceef3,#171c25));
-  --rc-superficie-clara: color-mix(in srgb, var(--rc-superficie), white 5%);
-  --rc-superficie-hundida: color-mix(in srgb, var(--rc-superficie), black 5%);
-  --rc-texto: var(--rc-personal-texto,light-dark(#1f2430,#eef1f8));
+  --rc-superficie: var(--rc-personal-fondo, light-dark(#ECEEF3, #151A23));
+  --rc-superficie-clara: light-dark(#F5F6FA, #1D2430);
+  --rc-superficie-hundida: light-dark(#E2E5EE, #10141C);
+  --rc-borde: light-dark(#D0D6E2, #2D3748);
+  --rc-texto: var(--rc-personal-texto, light-dark(#171C26, #F1F4FA));
   --rc-gris-900: var(--rc-texto);
-  --rc-gris-700: light-dark(#4a5262,#c3cada);
-  --rc-gris-500: light-dark(#8a93a5,#9aa7bc);
-  --rc-gris-300: light-dark(#c7cdd8,#4a566c);
-  --rc-gris-100: light-dark(#e3e7ee,#303a4c);
-  --rc-gris-50: light-dark(#f4f5f8,#242b38);
-  --rc-texto-secundario: light-dark(#6b7385,#b0bbcf);
-  --rc-texto-tenue: light-dark(#667185,#a7b5c9);
-  --rc-sombra: light-dark(#a3acbe,#090e17);
-  --rc-luz: light-dark(#fff,#323d51);
-  --rc-luz-suave: light-dark(#ffffffe0,#36405255);
-  --rc-luz-fuerte: light-dark(#fffffff4,#44536d60);
-  --rc-sombra-suave: light-dark(#a3acbe6b,#090c147d);
-  --rc-sombra-fuerte: light-dark(#a3acbe9e,#090c14ac);
-  --rc-azul: var(--rc-personal-acento,#5aa9ff);
-  --rc-azul-texto: var(--rc-personal-acento,light-dark(#2166ba,#89bfff));
-  --rc-azul-oscuro: var(--rc-azul-texto);
-  --rc-azul-suave: color-mix(in srgb,var(--rc-azul),var(--rc-superficie) 83%);
-  --rc-azul-tinte: color-mix(in srgb,var(--rc-azul),transparent 86%);
-  --rc-azul-btn-texto: light-dark(color-mix(in srgb, var(--rc-azul-texto) 86%, var(--rc-texto)), color-mix(in srgb, var(--rc-azul-texto) 86%, #ffffff));
-  --rc-azul-btn-bg: light-dark(color-mix(in srgb, var(--rc-azul) 18%, var(--rc-superficie)), color-mix(in srgb, var(--rc-azul) 22%, var(--rc-superficie)));
-  --rc-azul-btn-hover: light-dark(color-mix(in srgb, var(--rc-azul) 26%, var(--rc-superficie)), color-mix(in srgb, var(--rc-azul) 30%, var(--rc-superficie)));
-  --rc-azul-btn-activo: light-dark(color-mix(in srgb, var(--rc-azul) 30%, var(--rc-superficie-hundida)), color-mix(in srgb, var(--rc-azul) 34%, var(--rc-superficie-hundida)));
-  --rc-azul-btn-borde: light-dark(color-mix(in srgb, var(--rc-azul) 30%, transparent), color-mix(in srgb, var(--rc-azul-texto) 32%, transparent));
-  --rc-rojo-texto: light-dark(#c2383d,#ff9298);
-  --rc-rojo-suave: light-dark(#fdecec,#45262d);
-  --rc-rojo-btn-texto: light-dark(#a8242a,#ffadb1);
-  --rc-rojo-btn-bg: light-dark(color-mix(in srgb, #e5484d 13%, var(--rc-superficie)), color-mix(in srgb, #e5484d 18%, var(--rc-superficie)));
-  --rc-rojo-btn-hover: light-dark(color-mix(in srgb, #e5484d 20%, var(--rc-superficie)), color-mix(in srgb, #e5484d 26%, var(--rc-superficie)));
-  --rc-rojo-btn-activo: light-dark(color-mix(in srgb, #e5484d 24%, var(--rc-superficie-hundida)), color-mix(in srgb, #e5484d 30%, var(--rc-superficie-hundida)));
-  --rc-rojo-btn-borde: light-dark(color-mix(in srgb, #e5484d 24%, transparent), color-mix(in srgb, #ff9298 26%, transparent));
-  --rc-verde-texto: light-dark(#238252,#83d8ad);
-  --rc-verde-suave: light-dark(#e7f6ee,#1e3e35);
-  --rc-verde-btn-texto: light-dark(#1a6b42,#9ee8c1);
-  --rc-verde-btn-bg: light-dark(color-mix(in srgb, #2fa66a 14%, var(--rc-superficie)), color-mix(in srgb, #2fa66a 19%, var(--rc-superficie)));
-  --rc-verde-btn-hover: light-dark(color-mix(in srgb, #2fa66a 21%, var(--rc-superficie)), color-mix(in srgb, #2fa66a 27%, var(--rc-superficie)));
-  --rc-verde-btn-activo: light-dark(color-mix(in srgb, #2fa66a 25%, var(--rc-superficie-hundida)), color-mix(in srgb, #2fa66a 31%, var(--rc-superficie-hundida)));
-  --rc-verde-btn-borde: light-dark(color-mix(in srgb, #2fa66a 26%, transparent), color-mix(in srgb, #83d8ad 28%, transparent));
-  --rc-naranja: light-dark(#e06514,#fb923c);
-  --rc-naranja-texto: light-dark(#b04305,#ffbd80);
-  --rc-naranja-suave: light-dark(#fff0e3,#422511);
-  --rc-naranja-tinte: color-mix(in srgb, var(--rc-naranja) 16%, transparent);
-  --rc-naranja-borde: light-dark(color-mix(in srgb, #e06514 28%, transparent), color-mix(in srgb, #fb923c 32%, transparent));
-  --rc-ambar: var(--rc-naranja);
-  --rc-ambar-texto: var(--rc-naranja-texto);
-  --rc-ambar-suave: var(--rc-naranja-suave);
+  --rc-gris-700: light-dark(#3E4656, #C8D2E3);
+  --rc-gris-500: light-dark(#576174, #94A2B8);
+  --rc-gris-300: light-dark(#B8C0D0, #3E4A60);
+  --rc-gris-100: var(--rc-borde);
+  --rc-gris-50: var(--rc-superficie-clara);
+  --rc-texto-secundario: light-dark(#4B5567, #B5C0D4);
+  --rc-texto-tenue: light-dark(#576174, #94A2B8);
+  --rc-sombra: light-dark(#A3ACBE, #080C14);
+  --rc-luz: light-dark(#FFFFFF, #2B364A);
+  --rc-perilla-bg: light-dark(#FFFFFF, #F5F7FA);
+  --rc-luz-suave: light-dark(#ffffffe0, #36405255);
+  --rc-luz-fuerte: light-dark(#fffffff4, #44536d60);
+  --rc-sombra-suave: light-dark(#a3acbe6b, #080b127d);
+  --rc-sombra-fuerte: light-dark(#a3acbe9e, #080b12ac);
+
+  /* Paleta semántica estricta (Claro / Oscuro WCAG AA+) */
+  --rc-acento-solido: var(--rc-personal-acento, light-dark(#1D5FD1, #5AA9FF));
+  --rc-acento-hover: light-dark(#174EB0, #78BAFF);
+  --rc-acento-sobre: light-dark(#FFFFFF, #0B1626);
+  --rc-acento-suave: light-dark(#E3EEFF, #1C2E47);
+  --rc-acento-texto: var(--rc-personal-acento, light-dark(#174EB0, #8BC3FF));
+
+  --rc-exito-solido: light-dark(#157347, #34C37A);
+  --rc-exito-hover: light-dark(#115E3A, #52D492);
+  --rc-exito-sobre: light-dark(#FFFFFF, #071F13);
+  --rc-exito-suave: light-dark(#E2F5EB, #153328);
+  --rc-exito-texto: light-dark(#12613B, #7CE4B0);
+
+  --rc-aviso-solido: light-dark(#B84A00, #F59E0B);
+  --rc-aviso-sobre: light-dark(#FFFFFF, #1F1202);
+  --rc-aviso-suave: light-dark(#FFF0E0, #382510);
+  --rc-aviso-texto: light-dark(#9A3B00, #FFBE76);
+
+  --rc-peligro-solido: light-dark(#C62828, #F26469);
+  --rc-peligro-hover: light-dark(#A51E22, #FF8084);
+  --rc-peligro-sobre: light-dark(#FFFFFF, #24080A);
+  --rc-peligro-suave: light-dark(#FDE9EA, #3B1E24);
+  --rc-peligro-texto: light-dark(#A51E22, #FFA3A7);
+
+  --rc-neutro-suave: light-dark(#E3E7F0, #252E3D);
+  --rc-neutro-texto: light-dark(#3E4656, #C8D2E3);
+
+  --rc-ria-solido: light-dark(#6236C6, #A78BFA);
+  --rc-ria-suave: light-dark(#EFEAFF, #292045);
+  --rc-ria-texto: light-dark(#5329B0, #CBB8FF);
+
+  /* Chips de rol consistentes en Chat, Equipo, Perfil y Tareas */
+  --rc-rol-cam-suave: light-dark(#E3EEFF, #1C2E47);
+  --rc-rol-cam-texto: light-dark(#184FA8, #8BC3FF);
+  --rc-rol-ed-suave: light-dark(#EFEAFF, #292045);
+  --rc-rol-ed-texto: light-dark(#5329B0, #CBB8FF);
+  --rc-rol-sub-suave: light-dark(#E2F5EB, #153328);
+  --rc-rol-sub-texto: light-dark(#12613B, #7CE4B0);
+  --rc-rol-adm-suave: light-dark(#E3E7F0, #252E3D);
+  --rc-rol-adm-texto: light-dark(#2D3442, #D7DFEE);
+
+  /* Alias heredados mapeados a la paleta semántica */
+  --rc-azul: var(--rc-acento-solido);
+  --rc-azul-texto: var(--rc-acento-texto);
+  --rc-azul-oscuro: var(--rc-acento-texto);
+  --rc-azul-suave: var(--rc-acento-suave);
+  --rc-azul-tinte: color-mix(in srgb, var(--rc-acento-solido) 14%, transparent);
+  --rc-azul-btn-texto: var(--rc-acento-sobre);
+  --rc-azul-btn-bg: var(--rc-acento-solido);
+  --rc-azul-btn-hover: var(--rc-acento-hover);
+  --rc-azul-btn-activo: var(--rc-acento-hover);
+  --rc-azul-btn-borde: transparent;
+
+  --rc-rojo: var(--rc-peligro-solido);
+  --rc-rojo-texto: var(--rc-peligro-texto);
+  --rc-rojo-suave: var(--rc-peligro-suave);
+  --rc-rojo-btn-texto: var(--rc-peligro-texto);
+  --rc-rojo-btn-bg: var(--rc-peligro-suave);
+  --rc-rojo-btn-hover: color-mix(in srgb, var(--rc-peligro-solido) 20%, var(--rc-peligro-suave));
+  --rc-rojo-btn-activo: color-mix(in srgb, var(--rc-peligro-solido) 26%, var(--rc-peligro-suave));
+  --rc-rojo-btn-borde: color-mix(in srgb, var(--rc-peligro-solido) 30%, transparent);
+
+  --rc-verde: var(--rc-exito-solido);
+  --rc-verde-texto: var(--rc-exito-texto);
+  --rc-verde-suave: var(--rc-exito-suave);
+  --rc-verde-btn-texto: var(--rc-exito-sobre);
+  --rc-verde-btn-bg: var(--rc-exito-solido);
+  --rc-verde-btn-hover: var(--rc-exito-hover);
+  --rc-verde-btn-activo: var(--rc-exito-hover);
+  --rc-verde-btn-borde: transparent;
+
+  --rc-naranja: var(--rc-aviso-solido);
+  --rc-naranja-texto: var(--rc-aviso-texto);
+  --rc-naranja-suave: var(--rc-aviso-suave);
+  --rc-naranja-tinte: color-mix(in srgb, var(--rc-aviso-solido) 16%, transparent);
+  --rc-naranja-borde: color-mix(in srgb, var(--rc-aviso-solido) 30%, transparent);
+  --rc-ambar: var(--rc-aviso-solido);
+  --rc-ambar-texto: var(--rc-aviso-texto);
+  --rc-ambar-suave: var(--rc-aviso-suave);
   --rc-ambar-tinte: var(--rc-naranja-tinte);
+  --rc-morado: var(--rc-ria-texto);
   --rc-elev-hundido-sm: inset 2px 2px 5px var(--rc-sombra-suave), inset -2px -2px 5px var(--rc-luz-suave);
   --rc-elev-hundido-md: inset 3px 3px 7px var(--rc-sombra-fuerte), inset -3px -3px 7px var(--rc-luz-fuerte);
   --rc-elev-plano: 0 0 0 rgba(0, 0, 0, 0), inset 0 0 0 1px var(--rc-gris-100);
@@ -126,65 +177,112 @@ html:root[data-rc-modo="oscuro"], html[data-rc-modo="sistema"][data-rc-tema="rco
 }
 html[data-rc-contraste="true"] { --rc-texto-secundario: var(--rc-texto); --rc-texto-tenue: var(--rc-texto); --rc-gris-300: var(--rc-gris-700); }
 html[data-rc-tema="glass"] {
-  --rc-glass-neutro: light-dark(#fff,#101010);
+  --rc-glass-neutro: light-dark(#fff, #10141C);
   --rc-glass-base: color-mix(in srgb, var(--rc-glass-neutro) 84%, var(--rc-personal-fondo, var(--rc-glass-neutro)));
   --rc-glass-plano: color-mix(in srgb, var(--rc-glass-base) 30%, transparent);
   --rc-glass-blur: 18px;
   --rc-glass-radio: 14px;
-  --rc-glass-borde: rgb(255 255 255 / 16%);
-  --rc-glass-hover: light-dark(rgb(0 0 0 / 7%),rgb(255 255 255 / 7%));
-  --rc-glass-cromo: light-dark(rgb(255 255 255 / 78%),rgb(0 0 0 / 74%));
-  /* El acristalado del plano deja pasar el 70%; las tarjetas protegen solo el texto. */
-  --rc-superficie: light-dark(rgb(255 255 255 / 57%),rgb(0 0 0 / 53%));
-  --rc-superficie-clara: var(--rc-superficie);
-  --rc-superficie-hundida: light-dark(rgb(255 255 255 / 78%),rgb(0 0 0 / 72%));
-  --rc-glass-campo: light-dark(#fff,#212121);
-  --rc-glass-icono-inverso: light-dark(#fff,#141414);
-  --rc-menu-fondo: light-dark(rgb(253 253 253 / 97%),rgb(22 24 30 / 97%));
-  --rc-glass-modal: light-dark(rgb(252 252 252 / 95%),rgb(24 24 24 / 95%));
-  --rc-glass-velo-modal: rgb(8 8 8 / 50%);
-  --rc-glass-borde-flotante: light-dark(rgb(0 0 0 / 16%),rgb(255 255 255 / 16%));
-  --rc-glass-sombra-flotante: 0 12px 36px rgb(0 0 0 / 36%);
-  --rc-texto: var(--rc-personal-texto, light-dark(#141414,#fafafa));
-  --rc-texto-secundario: light-dark(#252525,#ededed);
-  --rc-texto-tenue: var(--rc-texto-secundario);
+  --rc-glass-borde: light-dark(rgb(17 22 34 / 16%), rgb(255 255 255 / 18%));
+  --rc-glass-hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 9%));
+  --rc-glass-cromo: light-dark(rgb(245 247 252 / 86%), rgb(20 27 40 / 82%));
+  /* Glass: paneles con opacidad suficiente (>= 74 % oscuro / >= 78 % claro) para AA/AAA */
+  --rc-superficie: light-dark(rgb(238 242 248 / 78%), rgb(20 27 40 / 74%));
+  --rc-superficie-clara: light-dark(rgb(245 247 252 / 84%), rgb(28 36 52 / 80%));
+  --rc-superficie-hundida: light-dark(rgb(206 215 230 / 82%), rgb(14 19 29 / 82%));
+  --rc-borde: var(--rc-glass-borde);
+  --rc-glass-campo: light-dark(#FFFFFF, #1B2332);
+  --rc-glass-icono-inverso: light-dark(#FFFFFF, #111622);
+  --rc-menu-fondo: light-dark(rgb(252 253 255 / 97%), rgb(18 24 36 / 97%));
+  --rc-glass-modal: light-dark(rgb(252 253 255 / 96%), rgb(20 27 40 / 96%));
+  --rc-glass-velo-modal: rgb(8 11 18 / 55%);
+  --rc-glass-borde-flotante: light-dark(rgb(17 22 34 / 18%), rgb(255 255 255 / 20%));
+  --rc-glass-sombra-flotante: 0 12px 36px rgb(0 0 0 / 38%);
+  --rc-texto: var(--rc-personal-texto, light-dark(#111622, #F7F9FC));
+  --rc-texto-secundario: light-dark(#2E384B, #D4DCEB);
+  --rc-texto-tenue: light-dark(#3F4B61, #B2C0D6);
   --rc-gris-700: var(--rc-texto-secundario);
-  --rc-gris-500: var(--rc-texto-secundario);
-  --rc-gris-300: light-dark(rgb(0 0 0 / 42%),rgb(255 255 255 / 48%));
+  --rc-gris-500: var(--rc-texto-tenue);
+  --rc-gris-300: light-dark(rgb(17 22 34 / 32%), rgb(255 255 255 / 32%));
   --rc-gris-100: var(--rc-glass-borde);
   --rc-gris-50: var(--rc-superficie-clara);
   --rc-border-subtle: var(--rc-gris-300);
-  --rc-comando-texto: light-dark(#003164,#ccedff);
-  --rc-azul-texto: var(--rc-personal-acento,var(--rc-comando-texto));
-  --rc-azul: var(--rc-azul-texto);
-  --rc-azul-fondo: color-mix(in srgb, var(--rc-azul-texto) 10%, var(--rc-glass-campo));
-  --rc-azul-suave: var(--rc-azul-fondo);
-  --rc-azul-btn-texto: var(--rc-azul-texto);
-  --rc-azul-btn-bg: color-mix(in srgb, var(--rc-azul-texto) 16%, var(--rc-glass-cromo));
-  --rc-azul-btn-hover: color-mix(in srgb, var(--rc-azul-texto) 24%, var(--rc-glass-cromo));
-  --rc-azul-btn-activo: color-mix(in srgb, var(--rc-azul-texto) 30%, var(--rc-superficie-hundida));
-  --rc-azul-btn-borde: color-mix(in srgb, var(--rc-azul-texto) 36%, var(--rc-glass-borde));
-  --rc-rojo-texto: light-dark(#680d1c,#ffe4e6);
-  --rc-rojo-suave: color-mix(in srgb, #e5484d 18%, var(--rc-glass-campo));
-  --rc-rojo-btn-texto: light-dark(#680d1c,#ffe4e6);
-  --rc-rojo-btn-bg: color-mix(in srgb, #e5484d 18%, var(--rc-superficie-clara));
-  --rc-rojo-btn-hover: color-mix(in srgb, #e5484d 26%, var(--rc-superficie-clara));
-  --rc-rojo-btn-activo: color-mix(in srgb, #e5484d 30%, var(--rc-superficie-hundida));
-  --rc-rojo-btn-borde: color-mix(in srgb, #e5484d 34%, var(--rc-glass-borde));
-  --rc-verde-texto: light-dark(#073b26,#d2fae4);
-  --rc-verde-suave: color-mix(in srgb, #2fa66a 18%, var(--rc-glass-campo));
-  --rc-verde-btn-texto: light-dark(#073b26,#d2fae4);
-  --rc-verde-btn-bg: color-mix(in srgb, #2fa66a 18%, var(--rc-superficie-clara));
-  --rc-verde-btn-hover: color-mix(in srgb, #2fa66a 26%, var(--rc-superficie-clara));
-  --rc-verde-btn-activo: color-mix(in srgb, #2fa66a 30%, var(--rc-superficie-hundida));
-  --rc-verde-btn-borde: color-mix(in srgb, #2fa66a 34%, var(--rc-glass-borde));
-  --rc-naranja: light-dark(#d95c0f,#fb923c);
-  --rc-naranja-suave: color-mix(in srgb, #ea6c1a 20%, var(--rc-glass-campo));
-  --rc-naranja-texto: light-dark(#7c2d00,#ffd6ad);
-  --rc-naranja-borde: color-mix(in srgb, #ea6c1a 38%, var(--rc-glass-borde));
-  --rc-ambar: var(--rc-naranja);
-  --rc-ambar-suave: var(--rc-naranja-suave);
-  --rc-ambar-texto: var(--rc-naranja-texto);
+
+  --rc-acento-solido: var(--rc-personal-acento, light-dark(#1554C0, #7CC0FF));
+  --rc-acento-hover: light-dark(#0F439E, #9FD1FF);
+  --rc-acento-sobre: light-dark(#FFFFFF, #0A1524);
+  --rc-acento-suave: light-dark(#DCEBFF, #1A304A);
+  --rc-acento-texto: var(--rc-personal-acento, light-dark(#0F439E, #AED8FF));
+
+  --rc-exito-solido: light-dark(#11693F, #46D48B);
+  --rc-exito-hover: light-dark(#0E5634, #68E0A2);
+  --rc-exito-sobre: light-dark(#FFFFFF, #061D11);
+  --rc-exito-suave: light-dark(#DAF3E6, #133527);
+  --rc-exito-texto: light-dark(#0E5634, #94EFC0);
+
+  --rc-aviso-solido: light-dark(#A64100, #FFA940);
+  --rc-aviso-sobre: light-dark(#FFFFFF, #211100);
+  --rc-aviso-suave: light-dark(#FFEAD6, #3E260E);
+  --rc-aviso-texto: light-dark(#8A3400, #FFD093);
+
+  --rc-peligro-solido: light-dark(#B71F24, #FF787D);
+  --rc-peligro-hover: light-dark(#96171B, #FF969A);
+  --rc-peligro-sobre: light-dark(#FFFFFF, #240709);
+  --rc-peligro-suave: light-dark(#FCE3E5, #401D24);
+  --rc-peligro-texto: light-dark(#96171B, #FFB5B8);
+
+  --rc-neutro-suave: light-dark(#D4DCEB, #2B374D);
+  --rc-neutro-texto: light-dark(#262F40, #E4EAF5);
+
+  --rc-ria-solido: light-dark(#562BB5, #C0A8FF);
+  --rc-ria-suave: light-dark(#EAE2FF, #2C214A);
+  --rc-ria-texto: light-dark(#47219A, #DDD0FF);
+
+  --rc-rol-cam-suave: light-dark(#DCEBFF, #1A304A);
+  --rc-rol-cam-texto: light-dark(#0F439E, #AED8FF);
+  --rc-rol-ed-suave: light-dark(#EAE2FF, #2C214A);
+  --rc-rol-ed-texto: light-dark(#47219A, #DDD0FF);
+  --rc-rol-sub-suave: light-dark(#DAF3E6, #133527);
+  --rc-rol-sub-texto: light-dark(#0E5634, #94EFC0);
+  --rc-rol-adm-suave: light-dark(#D4DCEB, #222C3D);
+  --rc-rol-adm-texto: light-dark(#1E2636, #E6ECF7);
+
+  --rc-comando-texto: var(--rc-acento-texto);
+  --rc-azul-texto: var(--rc-acento-texto);
+  --rc-azul: var(--rc-acento-solido);
+  --rc-azul-fondo: var(--rc-acento-suave);
+  --rc-azul-suave: var(--rc-acento-suave);
+  --rc-azul-btn-texto: var(--rc-acento-sobre);
+  --rc-azul-btn-bg: var(--rc-acento-solido);
+  --rc-azul-btn-hover: var(--rc-acento-hover);
+  --rc-azul-btn-activo: var(--rc-acento-hover);
+  --rc-azul-btn-borde: transparent;
+
+  --rc-rojo: var(--rc-peligro-solido);
+  --rc-rojo-texto: var(--rc-peligro-texto);
+  --rc-rojo-suave: var(--rc-peligro-suave);
+  --rc-rojo-btn-texto: var(--rc-peligro-texto);
+  --rc-rojo-btn-bg: var(--rc-peligro-suave);
+  --rc-rojo-btn-hover: color-mix(in srgb, var(--rc-peligro-solido) 20%, var(--rc-peligro-suave));
+  --rc-rojo-btn-activo: color-mix(in srgb, var(--rc-peligro-solido) 28%, var(--rc-peligro-suave));
+  --rc-rojo-btn-borde: color-mix(in srgb, var(--rc-peligro-solido) 34%, var(--rc-glass-borde));
+
+  --rc-verde: var(--rc-exito-solido);
+  --rc-verde-texto: var(--rc-exito-texto);
+  --rc-verde-suave: var(--rc-exito-suave);
+  --rc-verde-btn-texto: var(--rc-exito-sobre);
+  --rc-verde-btn-bg: var(--rc-exito-solido);
+  --rc-verde-btn-hover: var(--rc-exito-hover);
+  --rc-verde-btn-activo: var(--rc-exito-hover);
+  --rc-verde-btn-borde: transparent;
+
+  --rc-naranja: var(--rc-aviso-solido);
+  --rc-naranja-suave: var(--rc-aviso-suave);
+  --rc-naranja-texto: var(--rc-aviso-texto);
+  --rc-naranja-borde: color-mix(in srgb, var(--rc-aviso-solido) 38%, var(--rc-glass-borde));
+  --rc-ambar: var(--rc-aviso-solido);
+  --rc-ambar-suave: var(--rc-aviso-suave);
+  --rc-ambar-texto: var(--rc-aviso-texto);
+  --rc-morado: var(--rc-ria-texto);
   --rc-elev-relieve-sm: 0 2px 8px #00000018;
   --rc-elev-relieve-md: 0 4px 16px #00000024;
   --rc-elev-relieve-lg: 0 6px 24px #00000028;
@@ -291,8 +389,6 @@ html[data-rc-tema="glass"] .rc-toast--info {
 }
 
 html:not([data-rc-tema="glass"]) [data-rc-avisos-flotantes] .rc-toast {
-  background: var(--rc-superficie-clara);
-  border: 1px solid var(--rc-gris-300);
   box-shadow: var(--rc-elev-relieve-md);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

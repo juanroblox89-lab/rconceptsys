@@ -61,7 +61,7 @@ export function RelojEsfera({ etiqueta, valor, onCambio, disabled, permiteVacio 
   const [h, m] = valor.split(":").map(Number);
   const legible = horaValida.test(valor) ? `${h % 12 || 12}:${dos(m)} ${h >= 12 ? "p. m." : "a. m."}` : "Elegir hora";
   return <div className={styles.campo}>
-    <span id={`${id}-etiqueta`}>{etiqueta}</span>
+    <span id={`${id}-etiqueta`} className="rc-campo-etiqueta">{etiqueta}</span>
     <Boton variante="secundario" disabled={disabled} aria-haspopup="dialog" aria-labelledby={`${id}-etiqueta ${id}-valor`} onClick={abrir}>
       <Clock size={16} aria-hidden="true" /> <span id={`${id}-valor`}>{legible}</span>
     </Boton>

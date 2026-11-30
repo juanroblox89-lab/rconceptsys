@@ -69,20 +69,21 @@ export function itemsNavegacion(perfil: Perfil | null | undefined) {
 }
 
 export interface SidebarProps {
+  yo?: Perfil | null;
+  perfilControlado?: boolean;
   open?: boolean;
   onNavigate?: () => void;
   onCollapse?: () => void;
+  onBadgeTareas?: (n: number) => void;
 }
 
-// Título corto de una asignación: "Entrega Bruno", "Edición Mateo"...
+// Etiqueta clara y sin duplicados: "Cliente · Persona" o título corto del trabajo.
 function etiquetaReciente(asignacion: AsignacionResumen): string {
   const tarea = asignacion.tarea;
-  const clave = tarea.tipo?.clave ?? "";
   const persona = (tarea.asignado?.nombre ?? "").trim().split(" ")[0];
-  if (clave.includes("grabacion")) return persona ? `Grabación ${persona}` : "Grabación";
-  if (clave.includes("edicion")) return persona ? `Edición ${persona}` : "Edición";
-  if (clave.includes("subida")) return persona ? `Subida ${persona}` : "Subida";
-  return tarea.titulo;
+  const cliente = (tarea.cliente?.nombre ?? "").trim();
+  if (cliente) return persona ? `${cliente} · ${persona}` : cliente;
+  return persona ? `${tarea.titulo} · ${persona}` : tarea.titulo;
 }
 
 function iconoReciente(clave: string): LucideIcon {
@@ -91,9 +92,10 @@ function iconoReciente(clave: string): LucideIcon {
   return Upload;
 }
 
-export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) {
+export function Sidebar({ yo: yoProp, perfilControlado = false, open = false, onNavigate, onCollapse, onBadgeTareas }: SidebarProps) {
   const pathname = usePathname();
-  const [yo, setYo] = useState<Perfil | null>(null);
+  const [yoFallback, setYoFallback] = useState<Perfil | null>(null);
+  const yo = perfilControlado ? (yoProp ?? null) : (yoProp ?? yoFallback);
   const [pendientesCount, setPendientesCount] = useState<number>(0);
   const [porRevisarCount, setPorRevisarCount] = useState<number>(0);
   const [recientes, setRecientes] = useState<AsignacionResumen[]>([]);
@@ -103,31 +105,35 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
   const confirmarSalida = useConfirmarSalida();
 
   const actualizarContadores = useCallback((esAdmin: boolean) => {
-    // Contador de tareas pendientes para la persona
-    api.getTareas("pendiente")
-      .then((tareas) => {
-        setPendientesCount(Array.isArray(tareas) ? tareas.length : 0);
+    if (!esAdmin) {
+      api.getTareas("pendiente")
+        .then((tareas) => {
+          const total = Array.isArray(tareas) ? tareas.length : 0;
+          setPendientesCount(total);
+          onBadgeTareas?.(total);
+        })
+        .catch(() => {});
+      return;
+    }
+
+    // Para admin: contador de tareas esperando revisión y recientes
+    api.adminGetTareas({ estado: "hecha" })
+      .then((res) => {
+        const total = res?.por_revisar ?? 0;
+        setPorRevisarCount(total);
+        onBadgeTareas?.(total);
       })
       .catch(() => {});
-
-    // Contador de tareas por revisar para el admin
-    if (esAdmin) {
-      api.adminGetTareas({ estado: "hecha" })
-        .then((res) => {
-          setPorRevisarCount(res?.por_revisar ?? 0);
-        })
-        .catch(() => {});
-      api.adminGetRecientes()
-        .then((res) => {
-          setRecientes(Array.isArray(res?.asignaciones) ? res.asignaciones : []);
-        })
-        .catch(() => {});
-    }
-  }, []);
+    api.adminGetRecientes()
+      .then((res) => {
+        setRecientes(Array.isArray(res?.asignaciones) ? res.asignaciones : []);
+      })
+      .catch(() => {});
+  }, [onBadgeTareas]);
 
   useEffect(() => {
+    if (perfilControlado && !yoProp) return;
     let montado = true;
-    let esAdminActual: boolean | null = null;
     let ultima = 0;
 
     const refrescar = () => {
@@ -135,15 +141,14 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
       const ahora = Date.now();
       if (ahora - ultima < 30000) return;
       ultima = ahora;
-      if (esAdminActual !== null) {
-        actualizarContadores(esAdminActual);
+      if (perfilControlado) {
+        if (yoProp) actualizarContadores(yoProp.es_admin);
         return;
       }
       api.getYo()
         .then((p) => {
           if (!montado) return;
-          esAdminActual = p.es_admin;
-          setYo(p);
+          setYoFallback(p);
           actualizarContadores(p.es_admin);
         })
         .catch(() => {});
@@ -160,7 +165,7 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
       clearInterval(intervalo);
       document.removeEventListener("visibilitychange", refrescar);
     };
-  }, [actualizarContadores]);
+  }, [actualizarContadores, perfilControlado, yoProp]);
 
   // El menú del perfil se cierra al hacer clic fuera o con Escape.
   useEffect(() => {
@@ -218,13 +223,16 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
 
       <nav className={styles.nav} aria-label="Secciones">
         {itemsVisibles.map((item) => {
-          const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+          const active =
+            item.href === "/"
+              ? pathname === "/"
+              : item.href === "/asignaciones"
+                ? pathname.startsWith("/asignaciones") || pathname.startsWith("/trabajos")
+                : pathname.startsWith(item.href);
           const Icon = item.icon;
 
           let badgeCount = 0;
           if (item.id === "tareas") {
-            // Para admin: cantidad de tareas esperando revisión
-            // Para trabajador: cantidad de tareas pendientes por realizar
             badgeCount = yo?.es_admin ? porRevisarCount : pendientesCount;
           }
 
@@ -260,9 +268,9 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
               <span className={styles.recientesTitulo}>Recientes</span>
               {novedades > 0 && <span className={styles.recientesPunto} aria-label={`${novedades} sin ver`} />}
               {recientesAbierto ? (
-                <ChevronUp size={13} strokeWidth={2} aria-hidden="true" />
+                <ChevronUp size={14} strokeWidth={1.75} aria-hidden="true" />
               ) : (
-                <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+                <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
               )}
             </button>
 
@@ -276,16 +284,20 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
                     return (
                       <Link
                         key={asignacion.tarea.id}
-                        href="/asignaciones"
+                        href={`/trabajos/${asignacion.tarea.id}?desde=recientes`}
                         className={styles.recienteItem}
                         onClick={() => onNavigate?.()}
-                        title={asignacion.tarea.titulo}
+                        title={`${asignacion.tarea.titulo}${asignacion.tarea.cliente ? ` · ${asignacion.tarea.cliente.nombre}` : ""}`}
                       >
                         <span className={styles.recienteIcono}>
-                          <Icono size={13} strokeWidth={1.75} aria-hidden="true" />
+                          <Icono size={14} strokeWidth={1.75} aria-hidden="true" />
                         </span>
                         <span className={styles.recienteTexto}>{etiquetaReciente(asignacion)}</span>
-                        {asignacion.novedad && <span className={styles.recientePunto} aria-label="Nueva" />}
+                        <span
+                          className={styles.recienteEstadoPunto}
+                          data-estado={asignacion.tarea.estado}
+                          aria-hidden="true"
+                        />
                       </Link>
                     );
                   })
@@ -318,21 +330,34 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
             <span className={styles.perfilNombre}>{yo?.nombre || "Mi perfil"}</span>
             {rolEtiqueta ? <span className={styles.perfilRol}>· {rolEtiqueta}</span> : null}
           </span>
-          <ChevronsUpDown size={13} strokeWidth={2} className={styles.perfilFlecha} aria-hidden="true" />
+          <ChevronsUpDown size={14} strokeWidth={1.75} className={styles.perfilFlecha} aria-hidden="true" />
         </button>
 
         {menuPerfil && (
           <div className={styles.perfilMenu} role="menu" aria-label="Opciones de mi perfil">
             {[
-              ...(!camarografo ? [{ href: "/personalizacion", nombre: "Personalización", Icon: SlidersHorizontal },
-              { href: "/perfil", nombre: "Perfil", Icon: User },
-              { href: "/configuracion", nombre: "Configuración", Icon: Settings },
-              { href: "/ria?ayuda=1", nombre: "Ayuda", Icon: CircleHelp }] : []),
-            ].map(({ href, nombre, Icon }, i) => (
+              { href: "/personalizacion", nombre: "Personalización", Icon: SlidersHorizontal },
+              ...(!camarografo
+                ? [
+                    { href: "/perfil", nombre: "Perfil", Icon: User },
+                    { href: "/configuracion", nombre: "Configuración", Icon: Settings },
+                  ]
+                : []),
+              { href: "/ria?ayuda=1", nombre: "Ayuda", Icon: CircleHelp },
+            ].map(({ href, nombre, Icon }, i, lista) => (
               <div key={href} role="none">
-                {i === 3 && <hr role="separator" className={styles.perfilSeparador} />}
-                <Link href={href} role="menuitem" className={styles.perfilMenuItem} onClick={() => { setMenuPerfil(false); onNavigate?.(); }}>
-                  <Icon size={20} strokeWidth={1.75} aria-hidden="true" />{nombre}
+                {i === lista.length - 1 && <hr role="separator" className={styles.perfilSeparador} />}
+                <Link
+                  href={href}
+                  role="menuitem"
+                  className={styles.perfilMenuItem}
+                  onClick={() => {
+                    setMenuPerfil(false);
+                    onNavigate?.();
+                  }}
+                >
+                  <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                  {nombre}
                 </Link>
               </div>
             ))}
@@ -345,7 +370,7 @@ export function Sidebar({ open = false, onNavigate, onCollapse }: SidebarProps) 
                 confirmarSalida(() => void cerrarSesion());
               }}
             >
-              <LogOut size={14} strokeWidth={1.75} aria-hidden="true" />
+              <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
               Cerrar sesión
             </button>
           </div>

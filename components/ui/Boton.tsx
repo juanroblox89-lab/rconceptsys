@@ -19,6 +19,8 @@ export interface BotonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
   variante?: BotonVariante;
   tamano?: BotonTamano;
   cargando?: boolean;
+  /** Texto alternativo opcional mientras cargando={true}; por defecto se conserva children */
+  textoCargando?: React.ReactNode;
   /** Clase forzada de estado para exhibición estática (hover/activo/deshabilitado) */
   estadoVisual?: "hover" | "activo" | "deshabilitado";
   envoltorioClassName?: string;
@@ -29,8 +31,9 @@ export const Boton = forwardRef<HTMLButtonElement, BotonProps>(function Boton(
     variante = "primario",
     tamano = "md",
     cargando = false,
+    textoCargando,
     estadoVisual,
-    envoltorioClassName = "",
+    envoltorioClassName: _envoltorioClassName = "",
     className = "",
     disabled,
     children,
@@ -39,15 +42,14 @@ export const Boton = forwardRef<HTMLButtonElement, BotonProps>(function Boton(
   },
   ref
 ) {
+  void _envoltorioClassName;
   const clases: string[] = ["rc-btn"];
 
-  if (variante === "primario") clases.push("rc-btn--primario");
+  if (variante === "primario" || variante === "vidrio") clases.push("rc-btn--primario");
   else if (variante === "guardar") clases.push("rc-btn--guardar");
-  else if (variante === "vidrio") clases.push("rc-btn--vidrio rc-vidrio rc-vidrio--azul");
   else if (variante === "secundario") clases.push("rc-btn--secundario");
   else if (variante === "fantasma") clases.push("rc-btn--fantasma");
-  else if (variante === "peligro") clases.push("rc-btn--peligro");
-  else if (variante === "peligro-vidrio") clases.push("rc-btn--peligro-vidrio rc-vidrio rc-vidrio--rojo");
+  else if (variante === "peligro" || variante === "peligro-vidrio") clases.push("rc-btn--peligro");
   else if (variante === "pildora") clases.push("rc-btn--pildora");
   else if (variante === "icono") clases.push("rc-btn--icono");
 
@@ -60,7 +62,17 @@ export const Boton = forwardRef<HTMLButtonElement, BotonProps>(function Boton(
 
   if (className) clases.push(className);
 
-  const btnElement = (
+  const contenidoCargando =
+    variante === "icono" ? (
+      <span className="rc-spinner" aria-hidden="true" />
+    ) : (
+      <>
+        <span className="rc-spinner" aria-hidden="true" />
+        {textoCargando ?? children}
+      </>
+    );
+
+  return (
     <button
       ref={ref}
       type={type}
@@ -69,27 +81,7 @@ export const Boton = forwardRef<HTMLButtonElement, BotonProps>(function Boton(
       aria-busy={cargando ? "true" : undefined}
       {...props}
     >
-      {cargando ? <span className="rc-spinner" aria-hidden="true" /> : children}
+      {cargando ? contenidoCargando : children}
     </button>
   );
-
-  if (variante === "vidrio") {
-    return (
-      <div className={`rc-escena-vidrio ${envoltorioClassName}`.trim()}>
-        <span className="rc-mancha rc-mancha--azul" aria-hidden="true" />
-        {btnElement}
-      </div>
-    );
-  }
-
-  if (variante === "peligro-vidrio") {
-    return (
-      <div className={`rc-escena-vidrio ${envoltorioClassName}`.trim()}>
-        <span className="rc-mancha rc-mancha--rojo" aria-hidden="true" />
-        {btnElement}
-      </div>
-    );
-  }
-
-  return btnElement;
 });

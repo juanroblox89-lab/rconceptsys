@@ -51,6 +51,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--rc-esp-12);
+  align-items: stretch;
 }
 
 .gridPorCorregir {
@@ -72,13 +73,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--rc-esp-10);
+  height: 100%;
   transition: transform var(--rc-transicion), box-shadow var(--rc-transicion);
 }
 
 .tareaCardPorCorregir {
   gap: var(--rc-esp-8);
   padding: var(--rc-esp-12) var(--rc-esp-14);
-  border-left: 3px solid var(--rc-naranja, var(--rc-rojo));
+  border-left: 3px solid var(--rc-peligro-solido);
 }
 
 .porCorregirCuerpo {
@@ -111,18 +113,102 @@
   }
 }
 
-.tareaResaltada { outline: 2px solid var(--rc-azul-texto); outline-offset: -2px; }
-.tareaIdentidad { display: flex; min-width: 0; align-items: center; gap: var(--rc-esp-8); font-size: var(--rc-fs-titulo-seccion); }
-.tareaIdentidad span, .tareaDescripcion { overflow-wrap: anywhere; }
-.entregaFecha { text-align: right; font-weight: 650; flex-shrink: 0; }
-.entregaFecha span { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.entregaFecha small { display: block; font-size: var(--rc-fs-secundario); }
-.carpetaTrabajo { display: inline-flex; align-items: center; gap: 4px; color: var(--rc-azul-texto); min-height: 40px; }
+.tareaResaltada { outline: 2px solid var(--rc-acento-solido); outline-offset: -2px; }
+.tareaCabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rc-esp-8);
+  min-width: 0;
+}
 .tareaCardTop {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--rc-esp-8);
+  min-width: 0;
+}
+.tareaIdentidad {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--rc-esp-8);
+  font-size: var(--rc-fs-titulo-seccion);
+  line-height: 1.25;
+}
+.tareaIdentidad span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tareaDescripcion { overflow-wrap: break-word; }
+.tareaTipoChip { flex-shrink: 0; align-self: center; }
+.tareaPlazoFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rc-esp-6);
+}
+.entregaFecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--rc-fs-etiqueta);
+  font-weight: var(--rc-fw-semibold);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 9px;
+  border-radius: var(--rc-radio-pildora);
+  max-width: 100%;
+}
+.entregaFecha[data-nivel="normal"] {
+  padding-inline: 0;
+  color: var(--rc-texto-secundario);
+  font-weight: var(--rc-fw-medio);
+}
+.entregaFecha[data-nivel="manana"] {
+  background: var(--rc-acento-suave);
+  color: var(--rc-acento-texto);
+}
+.entregaFecha[data-nivel="hoy"] {
+  background: var(--rc-aviso-suave);
+  color: var(--rc-aviso-texto);
+}
+.entregaFecha[data-nivel="vencida"] {
+  background: var(--rc-peligro-suave);
+  color: var(--rc-peligro-texto);
+}
+.entregaFechaAbsoluta {
+  font-size: var(--rc-fs-micro);
+  color: var(--rc-texto-secundario);
+}
+.carpetaTrabajo { display: inline-flex; align-items: center; gap: 4px; color: var(--rc-acento-texto); min-height: 40px; }
+
+.seccionVaciaCompacta {
+  margin: 0;
+  padding: var(--rc-esp-10) var(--rc-esp-14);
+  border-radius: var(--rc-radio-md);
+  background: var(--rc-superficie-hundida);
+  color: var(--rc-texto-secundario);
+  font-size: var(--rc-fs-secundario);
+}
+
+.filtrosBarra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rc-esp-8);
+}
+
+@media (max-width: 520px) {
+  .filtrosBarra :global(.rc-segmentos) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
 }
 
 .tareaTitulo {
@@ -422,7 +508,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px 2px;
   font-size: var(--rc-fs-etiqueta);
   color: var(--rc-azul-texto);
@@ -557,6 +643,10 @@
   margin-top: var(--rc-esp-10);
 }
 
+.modalContent :global(.rc-textarea) {
+  min-height: 88px;
+}
+
 .charCounter {
   font-size: 11px;
   color: var(--rc-texto-secundario);
@@ -577,7 +667,7 @@
 }
 
 :global(html[data-rc-tema="glass"]) .tareaCardPorCorregir {
-  border-left: 3px solid var(--rc-naranja, var(--rc-rojo));
+  border-left: 3px solid var(--rc-peligro-solido);
 }
 
 :global(html[data-rc-tema="glass"]) .notaPersonaBox {

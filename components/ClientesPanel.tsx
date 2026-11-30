@@ -3,13 +3,14 @@
 import { CabeceraPagina } from "@/components/ui/CabeceraPagina";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, FolderOpen, Plus, Search } from "lucide-react";
 import { avatarCliente } from "@/lib/avatar-identidad";
 import { api } from "@/lib/api";
 import type { Cliente } from "@/lib/types";
 import { usePerfilActual } from "./AppShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { Boton } from "@/components/ui/Boton";
+import { EnlaceExterno } from "@/components/ui/EnlaceExterno";
 import { Esqueleto } from "@/components/ui/Esqueleto";
 import styles from "./FlujoTrabajo.module.css";
 
@@ -40,10 +41,43 @@ export function ClientesPanel({ integrado = false }: { integrado?: boolean }) {
       <div className={styles.buscarCliente}><Search size={16} aria-hidden="true" /><input type="search" aria-label="Buscar clientes" placeholder="Buscar clientes" value={filtro} onChange={e => setFiltro(e.target.value)} /></div>
       <p className={styles.ayuda} role="status">{clientes.length} {clientes.length === 1 ? "cliente" : "clientes"}</p>
       {!clientes.length ? <div className={styles.panel}><p>{filtro ? "No encontramos clientes con ese nombre." : "Sin clientes."}</p></div> :
-        <ul className={styles.listaTrabajos}>{clientes.map(c => <li className={styles.filaCliente} key={c.id}>
-          <FotoCliente cliente={c} /><div><strong title={c.nombre}>{c.nombre}</strong><small>{[c.activo ? "Activo" : "Inactivo", c.paquete?.trim()].filter(Boolean).join(" · ")}</small>{c.notas?.trim() ? <small className={styles.notaCliente} title={c.notas.trim()}>{c.notas.trim()}</small> : null}</div>
-          <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} aria-label={`Ver cliente: ${c.nombre}`} href={`/clientes/${c.id}${origen}`}>Ver <ChevronRight size={14} aria-hidden="true" /></Link>
-        </li>)}</ul>}
+        <ul className={styles.listaTrabajos}>{clientes.map(c => {
+          const driveValido = Boolean(c.drive_url && /^https:\/\/(drive|docs)\.google\.com\//.test(c.drive_url));
+          return <li className={styles.filaCliente} key={c.id}>
+            <FotoCliente cliente={c} />
+            <div>
+              <div className={styles.clienteMetaFila}>
+                <strong title={c.nombre}>{c.nombre}</strong>
+                {!c.activo && <span className={styles.clienteInactivoBadge}>Inactivo</span>}
+              </div>
+              {c.notas?.trim() ? <small className={styles.notaCliente} title={c.notas.trim()}>{c.notas.trim()}</small> : <small>{c.activo ? "Activo" : "Sin actividad reciente"}</small>}
+            </div>
+            <div className={styles.filaClienteAcciones}>
+              {driveValido && (
+                <EnlaceExterno
+                  href={c.drive_url!}
+                  className="rc-btn rc-btn--secundario rc-btn--sm"
+                  aria-label={`Abrir carpeta de Drive de ${c.nombre}`}
+                  title="Carpeta de Drive"
+                >
+                  <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" /> Drive
+                </EnlaceExterno>
+              )}
+              {puedeEditar && c.activo && (
+                <Link
+                  className="rc-btn rc-btn--secundario rc-btn--sm"
+                  aria-label={`Asignar trabajo a ${c.nombre}`}
+                  href={`/trabajos/nuevo?desde=cliente-${c.id}&cliente=${c.id}`}
+                >
+                  <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Asignar
+                </Link>
+              )}
+              <Link className={`rc-btn rc-btn--secundario rc-btn--sm ${styles.abrir}`} aria-label={`Ver cliente: ${c.nombre}`} href={`/clientes/${c.id}${origen}`}>
+                Ver <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </div>
+          </li>;
+        })}</ul>}
     </>}
   </section>;
 }

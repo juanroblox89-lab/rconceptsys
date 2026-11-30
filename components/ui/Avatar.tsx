@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
-  tamano?: 20 | 24 | 28 | 32 | 40;
+  tamano?: 20 | 24 | 28 | 32 | 40 | 72;
   identidad?: string | number;
   nombre?: string;
   iniciales?: string;

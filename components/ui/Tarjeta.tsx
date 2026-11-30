@@ -27,15 +27,15 @@ export function Tarjeta({
           fill="none"
           aria-hidden="true"
         >
-          <rect x="10" y="6" width="24" height="32" rx="4" stroke="currentColor" strokeWidth="2" />
+          <rect x="10" y="6" width="24" height="32" rx="4" stroke="currentColor" strokeWidth="1.75" />
           <path
             d="M16 15h12M16 21h12M16 27h7"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             strokeLinecap="round"
           />
-          <circle cx="33" cy="31" r="5" fill="var(--rc-superficie)" stroke="currentColor" strokeWidth="2" />
-          <path d="M36.5 34.5L40 38" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="33" cy="31" r="5" fill="var(--rc-superficie)" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M36.5 34.5L40 38" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </svg>
         {children ? (
           children
@@ -51,15 +51,12 @@ export function Tarjeta({
 
   if (variante === "estadistica") {
     return (
-      <div className={`rc-escena-vidrio rc-escena-vidrio--bloque ${envoltorioClassName}`.trim()}>
-        <span className="rc-mancha rc-mancha--azul rc-mancha--grande" aria-hidden="true" />
-        <article
-          className={`rc-card rc-card--estadistica rc-vidrio rc-vidrio--azul ${className}`.trim()}
-          {...props}
-        >
-          {children}
-        </article>
-      </div>
+      <article
+        className={`rc-card rc-card--estadistica ${envoltorioClassName} ${className}`.trim()}
+        {...props}
+      >
+        {children}
+      </article>
     );
   }
 

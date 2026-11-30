@@ -69,6 +69,31 @@
   gap: var(--rc-esp-8);
 }
 
+.primaryBtn {
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  max-height: none;
+  font-size: 16px;
+}
+
+.secondaryBtn {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  max-height: none;
+}
+
+:global(html[data-rc-tema="glass"]) .container {
+  background-color: transparent;
+}
+
+:global(html[data-rc-tema="glass"]) .card {
+  background-color: var(--rc-superficie-clara);
+  border: 1px solid var(--rc-glass-borde);
+  border-radius: var(--rc-glass-radio);
+}
+
 .spin {
   animation: rc-girar 1s linear infinite;
 }

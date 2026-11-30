@@ -45,7 +45,12 @@ export function ModalPedirDeNuevo({ tarea, onCerrar, onGuardado }: {
     onCerrar={cerrar}
     accionSecundaria={<Boton variante="secundario" disabled={guardando} onClick={cerrar}>Volver</Boton>}
     accionPrimaria={<Boton variante="primario" type="submit" form={formId} cargando={guardando} disabled={excedido} aria-label="Confirmar pedido">Pedir de nuevo</Boton>}>
-    <form id={formId} className={styles.formPedirDeNuevo} aria-busy={guardando} onSubmit={async (e) => {
+    <form id={formId} className={styles.formPedirDeNuevo} aria-busy={guardando} onKeyDown={(e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !guardando && !excedido) {
+        e.preventDefault();
+        e.currentTarget.requestSubmit();
+      }
+    }} onSubmit={async (e) => {
       e.preventDefault();
       if (pendiente.current || excedido) return;
       pendiente.current = true;
