@@ -142,6 +142,9 @@ type entregaTareaRIA struct {
 type archivarTareaRIA struct {
 	ID int64 `json:"id"`
 }
+type cancelarTareaRIA struct {
+	ID int64 `json:"id"`
+}
 
 func (a *API) escriturasRIA(ahora time.Time) []riaHerramienta {
 	ref := []string{"tarea", "Título exacto devuelto por listar_tareas", "asignado", "Nombre de la persona, para distinguir títulos iguales", "cliente", "Nombre del cliente, para distinguir títulos iguales"}
@@ -163,6 +166,7 @@ func (a *API) escriturasRIA(ahora time.Time) []riaHerramienta {
 		escrituraRIA("crear_cliente", "Prepara el alta de un cliente por nombre.", "Preparando el cliente…", esquemaRIA("nombre", "nombre", "Nombre del cliente"), adminRIA, a.prepararCrearClienteRIA, a.ejecutarCrearClienteRIA),
 		comentario, alias,
 		escrituraRIA("marcar_hecha", "Prepara la entrega de una tarea propia. Si se cobra por minuto, los minutos reales son obligatorios: no los inventes. Para elegir archivos o añadir publicaciones, usa la pantalla del trabajo.", "Preparando la entrega…", tareaSchema("tarea", "nota", "Nota opcional", "minutos", "Minutos reales si la unidad del tipo es minuto", "metodo_entrega", "drive o whatsapp, solo si el usuario indicó el método", "enlace_medios", "URL https de Google Drive, si el usuario la dio"), aprobadoRIA, a.prepararMarcarHechaRIA, a.ejecutarMarcarHechaRIA),
+		escrituraRIA("cancelar_tarea", "Cancela un trabajo pendiente o devuelto (es lo que la persona llama eliminar o borrar una tarea que aún no se entregó). No borra datos ni Drive; queda como cancelada.", "Preparando la cancelación…", tareaSchema("tarea"), adminRIA, a.prepararCancelarRIA, a.ejecutarCancelarRIA),
 		escrituraRIA("archivar_tarea", "Oculta una tarea ya terminada sin borrarla. Para un miembro el archivo es personal.", "Preparando el archivo…", tareaSchema("tarea"), aprobadoRIA, a.prepararArchivarRIA, a.ejecutarArchivarRIA),
 	}
 }
@@ -477,4 +481,37 @@ func (a *API) ejecutarArchivarRIA(ctx context.Context, p *store.Perfil, q archiv
 		e = problemaFlujo(409, "estado_invalido", "Solo puedes archivar trabajos terminados.")
 	}
 	return store.ResultadoAccionRIA{Mensaje: "Listo, archivé la tarea. No la borré.", Enlace: referenciaRutaRIA(&store.Tarea{ID: q.ID})}, e
+}
+
+func (a *API) prepararCancelarRIA(ctx context.Context, p *store.Perfil, raw json.RawMessage) (riaPropuesta, error) {
+	var q refTareaRIA
+	if e := argsRIA(raw, &q); e != nil {
+		return riaPropuesta{}, e
+	}
+	t, e := a.resolverTareaRIA(ctx, p, q)
+	if e != nil {
+		return riaPropuesta{}, e
+	}
+	if t.Estado != store.EstadoTareaPendiente && t.Estado != store.EstadoTareaRechazada {
+		return riaPropuesta{}, problemaFlujo(409, "estado_invalido", "Solo se cancelan trabajos pendientes o devueltos. Si ya terminó, puedes archivarlo.")
+	}
+	return propuestaRIA(cancelarTareaRIA{t.ID}, "Cancelar tarea: "+t.Titulo+" · No se borra; queda como cancelada")
+}
+
+func (a *API) ejecutarCancelarRIA(ctx context.Context, p *store.Perfil, q cancelarTareaRIA) (store.ResultadoAccionRIA, error) {
+	t, e := a.Store.ObtenerTareaPorID(ctx, q.ID)
+	if e != nil {
+		return store.ResultadoAccionRIA{}, e
+	}
+	if t.Estado != store.EstadoTareaPendiente && t.Estado != store.EstadoTareaRechazada {
+		return store.ResultadoAccionRIA{}, problemaFlujo(409, "estado_invalido", "Solo se cancelan trabajos pendientes o devueltos.")
+	}
+	cancelada, e := a.Store.CancelarTarea(ctx, q.ID, p.ID)
+	if e != nil {
+		return store.ResultadoAccionRIA{}, e
+	}
+	if cancelada.AsignadoA != p.ID {
+		a.avisar(ctx, cancelada.AsignadoA, AvisoPush{Titulo: "Se canceló un trabajo", Cuerpo: datosAvisoTarea(cancelada), URL: urlTarea(q.ID), Etiqueta: "tarea-cancelada"}, fmt.Sprintf("tarea-cancelada:%d", q.ID))
+	}
+	return store.ResultadoAccionRIA{Mensaje: "Listo, cancelé la tarea.", Enlace: referenciaRutaRIA(&store.Tarea{ID: q.ID})}, nil
 }

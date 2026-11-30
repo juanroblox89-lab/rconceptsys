@@ -76,7 +76,61 @@ func TestRIAClienteNombrePegado(t *testing.T) {
 			t.Fatalf("%q: esperaba 1 cliente, hubo %d", q, len(got))
 		}
 	}
-	if got := clientesMencionadosRIA("guion para la villa", clientes); len(got) != 0 {
+	// Una palabra distintiva que solo tiene un cliente basta ("la villa" = Villa Grande).
+	if got := clientesMencionadosRIA("guion para la villa", clientes); len(got) != 1 {
+		t.Fatalf("debía encontrar Villa Grande, hubo %d", len(got))
+	}
+	if got := clientesMencionadosRIA("guion para un cliente nuevo", clientes); len(got) != 0 {
 		t.Fatalf("no debía encontrar cliente, hubo %d", len(got))
+	}
+}
+
+func TestRIAClientePorPalabraDistintiva(t *testing.T) {
+	var cs []*store.Cliente
+	for i, n := range []string{"El Tizón Dorado", "Óptimo Restaurante", "soBran Caminos", "La Sixtina", "Villa Grande", "Casa Grande"} {
+		cs = append(cs, &store.Cliente{ID: i + 1, Nombre: n})
+	}
+	casos := map[string]string{
+		"hazme un guion corto pa los del tizon, algo chevere": "El Tizón Dorado",
+		"guion para optimo":                                   "Óptimo Restaurante",
+		"un reel de sobran":                                   "soBran Caminos",
+	}
+	for q, quiere := range casos {
+		got := clientesMencionadosRIA(q, cs)
+		if len(got) != 1 || got[0].Nombre != quiere {
+			t.Fatalf("%q: quería %s, salió %v", q, quiere, got)
+		}
+	}
+	// "grande" lo tienen dos clientes: no adivina.
+	if got := clientesMencionadosRIA("guion para los de grande", cs); len(got) != 0 {
+		t.Fatalf("adivinó con palabra ambigua: %v", got)
+	}
+}
+
+func TestRIACancelarTarea(t *testing.T) {
+	ctx := context.Background()
+	s := store.NewMemoryStore()
+	api := NewAPI(s, nil, true)
+	adm := &store.Perfil{ID: "adm", Nombre: "Juan", EsAdmin: true, Estado: store.EstadoAprobado}
+	if e := s.CrearOActualizarPerfil(ctx, adm); e != nil {
+		t.Fatal(e)
+	}
+	tarea, e := s.CrearTarea(ctx, &store.Tarea{TipoID: 1, AsignadoA: adm.ID, CreadoPor: adm.ID, Titulo: "Revisar luces del set"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	prop, e := api.prepararCancelarRIA(ctx, adm, []byte(`{"tarea":"Revisar luces del set"}`))
+	if e != nil || !strings.Contains(prop.Resumen, "Cancelar tarea") {
+		t.Fatalf("preparar: %v %+v", e, prop)
+	}
+	if _, e = api.ejecutarCancelarRIA(ctx, adm, cancelarTareaRIA{tarea.ID}); e != nil {
+		t.Fatal(e)
+	}
+	t2, _ := s.ObtenerTareaPorID(ctx, tarea.ID)
+	if t2.Estado != store.EstadoTareaCancelada {
+		t.Fatalf("estado %s", t2.Estado)
+	}
+	if _, e = api.prepararCancelarRIA(ctx, adm, []byte(`{"tarea":"Revisar luces del set"}`)); e == nil {
+		t.Fatal("dejó cancelar dos veces")
 	}
 }

@@ -63,6 +63,44 @@ func clientesMencionadosRIA(pregunta string, clientes []*store.Cliente) []*store
 			}
 		}
 	}
+	if len(encontrados) == 0 {
+		encontrados = clientesPorPalabraRIA(p, clientes)
+	}
+	return encontrados
+}
+
+// Palabras que no distinguen a un cliente ("los del tizón" debe encontrar "El Tizón Dorado").
+var palabrasComunesClienteRIA = map[string]bool{
+	"el": true, "la": true, "los": true, "las": true, "de": true, "del": true, "y": true, "e": true,
+	"the": true, "and": true, "restaurante": true, "estudio": true, "cafe": true, "bar": true,
+	"tienda": true, "grupo": true, "casa": true, "sas": true, "ltda": true, "co": true,
+}
+
+// clientesPorPalabraRIA acepta una palabra distintiva del nombre (4+ letras, no común) cuando
+// solo un cliente la tiene, así se entiende sin pedir el nombre exacto.
+func clientesPorPalabraRIA(p string, clientes []*store.Cliente) []*store.Cliente {
+	duenos := map[string][]*store.Cliente{}
+	for _, c := range clientes {
+		vistas := map[string]bool{}
+		for _, w := range strings.Fields(normalizarClienteRIA(c.Nombre)) {
+			if len(w) < 4 || palabrasComunesClienteRIA[w] || vistas[w] {
+				continue
+			}
+			vistas[w] = true
+			duenos[w] = append(duenos[w], c)
+		}
+	}
+	var encontrados []*store.Cliente
+	ya := map[*store.Cliente]bool{}
+	for _, w := range strings.Fields(p) {
+		if c := duenos[w]; len(c) == 1 && !ya[c[0]] {
+			ya[c[0]] = true
+			encontrados = append(encontrados, c[0])
+			if len(encontrados) == 3 {
+				break
+			}
+		}
+	}
 	return encontrados
 }
 
