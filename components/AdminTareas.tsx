@@ -144,7 +144,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
     <div className={embedded ? "" : styles.container}>
       {!embedded ? (
         <CabeceraPagina
-          titulo="Gestión de tareas"
+          titulo="Revisar entregas"
           acciones={
             <>
               {botonAsignar}
@@ -168,7 +168,7 @@ export function AdminTareas({ embedded = false }: AdminTareasProps) {
             <section className={styles.section}>
               <div className={styles.sectionHeaderRow}>
                 <h2 className={styles.sectionTitle} style={{ color: "var(--rc-acento-texto)" }}>
-                  Bandeja por revisar ({tareasPorRevisar.length})
+                  Pendientes de revisión ({tareasPorRevisar.length})
                 </h2>
               </div>
 

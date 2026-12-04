@@ -546,7 +546,7 @@ export const api = {
     fetchApi<Tarea>(`/api/admin/tareas/${id}/cancelar`, { method: 'POST' }),
 
   adminGetFacturas: () => fetchApi<ResumenFacturasPersona[]>('/api/admin/facturas'),
-  adminGetFactura: (id: number) => fetchApi<Factura>(`/api/admin/facturas/${id}`),
+  adminGetFactura: (id: number) => fetchApi<Factura>(`/api/admin/facturas/${id}`, { cache: 'no-store' }),
   adminPagarFactura: (id: number) =>
     fetchApi<Factura>(`/api/admin/facturas/${id}/pagar`, { method: 'POST' }),
 

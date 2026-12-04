@@ -12,21 +12,17 @@ import {
   Briefcase,
   Receipt,
   Users,
-  ChevronDown,
-  ChevronUp,
   BarChart2,
   Users2,
   Calendar,
   Building2,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import Link from "next/link";
 import {
   Perfil,
   Rol,
   TipoTrabajo,
   Cliente,
-  ResumenFacturasPersona,
   EstadisticasAdminResponse,
   UnidadTrabajo,
 } from "@/lib/types";
@@ -45,6 +41,7 @@ import { useAviso } from "@/components/ui/Aviso";
 import { GraficaLinea, GraficaBarras } from "@/components/ui/graficos";
 import { usePerfilActual } from "@/components/AppShell";
 import { useCambiosSinGuardar } from "@/components/CambiosSinGuardar";
+import { AdminFacturas } from "@/components/admin/AdminFacturas";
 import { AdminEquipo } from "@/components/admin/AdminEquipo";
 import styles from "./admin.module.css";
 
@@ -105,7 +102,6 @@ function GestionAdmin() {
   const [roles, setRoles] = useState<Rol[]>([]);
   const [trabajos, setTrabajos] = useState<TipoTrabajo[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [facturas, setFacturas] = useState<ResumenFacturasPersona[]>([]);
 
   // Estados locales - Trabajos
   const [preciosEditados, setPreciosEditados] = useState<Record<number, number>>({});
@@ -130,10 +126,7 @@ function GestionAdmin() {
   const [filtroClienteStats, setFiltroClienteStats] = useState("");
   const [filtroTipoStats, setFiltroTipoStats] = useState<number | "">("");
 
-  // Modal Pagar Factura
-  const [facturaAPagar, setFacturaAPagar] = useState<{ id: number; total: number; persona: string } | null>(null);
-  const [pagandoFactura, setPagandoFactura] = useState(false);
-  const [personaExpandida, setPersonaExpandida] = useState<string | null>(null);
+  const [personaFactura, setPersonaFactura] = useState<string | null>(null);
 
   // Formulario nuevo rol (Pestaña Miembros)
   const [nuevoNombre, setNuevoNombre] = useState("");
@@ -155,17 +148,15 @@ function GestionAdmin() {
 
   const cargarDatos = useCallback(async () => {
     try {
-      const [mList, rList, tList, fList, cList] = await Promise.all([
+      const [mList, rList, tList, cList] = await Promise.all([
         api.adminGetMiembros(),
         api.adminGetRoles(),
         api.adminGetTrabajos(),
-        api.adminGetFacturas(),
         api.adminGetClientes(),
       ]);
       setMiembros(mList);
       setRoles(rList);
       setTrabajos(tList);
-      setFacturas(fList);
       setClientes(cList);
 
       const preciosMap: Record<number, number> = {};
@@ -246,7 +237,7 @@ function GestionAdmin() {
       if (p) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setPestanaActiva(p);
-        if (p === "facturas" && pers) setPersonaExpandida(pers);
+        if (p === "facturas" && pers) setPersonaFactura(pers);
         if (p === "estadisticas") {
           if (pers) {
             setFiltroPersonaStats(pers);
@@ -473,29 +464,6 @@ function GestionAdmin() {
     }
   };
 
-  // ==========================================
-  // Acciones: Pestaña Facturas
-  // ==========================================
-  const handlePagarFacturaConfirm = async () => {
-    if (!facturaAPagar) return;
-    setPagandoFactura(true);
-    try {
-      await api.adminPagarFactura(facturaAPagar.id);
-      mostrarAviso({
-        tipo: "exito",
-        titulo: "Factura marcada como pagada",
-        texto: `${facturaAPagar.persona}`,
-      });
-      setFacturaAPagar(null);
-      await cargarDatos();
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      mostrarAviso({ tipo: "error", titulo: "No se pudo pagar", texto: e.message || "Error al procesar pago." });
-    } finally {
-      setPagandoFactura(false);
-    }
-  };
-
   useEffect(() => {
     if (cargando || pestanaActiva !== "miembros") return;
     const id = new URLSearchParams(location.search).get("solicitud");
@@ -509,7 +477,7 @@ function GestionAdmin() {
   const miembrosAprobados = miembros.filter((m) => m.estado === "aprobado" && !m.es_admin);
 
   const tabsItems = [
-    { id: "trabajos", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Briefcase size={14} /> Trabajos</span> },
+    { id: "trabajos", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Briefcase size={14} /> Tipos y tarifas</span> },
     { id: "clientes", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Users2 size={14} /> Clientes</span> },
     { id: "estadisticas", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><BarChart2 size={14} /> Estadísticas</span> },
     { id: "facturas", etiqueta: <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Receipt size={14} /> Facturas</span> },
@@ -530,7 +498,9 @@ function GestionAdmin() {
         }}
       />
 
-      {cargando ? (
+      {pestanaActiva === "facturas" ? (
+        <AdminFacturas personaInicial={personaFactura} />
+      ) : cargando ? (
         <div style={{ maxWidth: 640, margin: "2rem auto", width: "100%" }}>
           <Esqueleto filas={5} />
         </div>
@@ -543,7 +513,7 @@ function GestionAdmin() {
             <section className={styles.section}>
               <div className={styles.sectionHeaderRow}>
                 <div>
-                  <h2 className={styles.sectionTitle}>Tipos de trabajo</h2>
+                  <h2 className={styles.sectionTitle}>Tipos y tarifas</h2>
                   <p className={styles.avisoInfo}>
                     El nuevo precio no cambia las tareas ya aceptadas.
                   </p>
@@ -924,119 +894,6 @@ function GestionAdmin() {
               ) : null}
             </div>
           )}
-
-          {/* ========================================================= */}
-          {/* PESTAÑA 3: FACTURAS                                       */}
-          {/* ========================================================= */}
-          {pestanaActiva === "facturas" && (
-            <section className={styles.section}>
-              <div className={styles.sectionHeaderRow}>
-                <h2 className={styles.sectionTitle}>Facturación por persona</h2>
-              </div>
-
-              {facturas.length === 0 ? (
-                <Tarjeta
-                  variante="vacia"
-                  tituloVacio="Sin facturas activas"
-                />
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--rc-esp-12)" }}>
-                  {facturas.map((rf) => {
-                    const expandida = personaExpandida === rf.perfil_id;
-                    const lineas = rf.factura_abierta?.lineas || [];
-
-                    return (
-                      <article key={rf.perfil_id} className={styles.facturaPersonaCard}>
-                        <div
-                          className={styles.facturaPersonaHeader}
-                          onClick={() => setPersonaExpandida(expandida ? null : rf.perfil_id)}
-                        >
-                          <div>
-                            <div style={{ fontWeight: "var(--rc-fw-bold)", fontSize: "var(--rc-fs-cuerpo)" }}>
-                              {rf.perfil?.nombre}
-                            </div>
-                            <div style={{ fontSize: 12, color: "var(--rc-texto-secundario)" }}>
-                              {rf.perfil?.correo}
-                            </div>
-                          </div>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                            <div style={{ textAlign: "right" }}>
-                              <div className={styles.montoVerde} style={{ fontSize: 16 }}>
-                                $ {rf.total_pendiente.toLocaleString("es-CO")}
-                              </div>
-                              <div style={{ fontSize: 11, color: "var(--rc-texto-secundario)" }}>
-                                {lineas.length} trabajos por pagar
-                              </div>
-                            </div>
-                            {expandida ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                          </div>
-                        </div>
-
-                        {expandida && (
-                          <div className={styles.lineasDesplegadas}>
-                            {lineas.length === 0 ? (
-                              <div style={{ fontSize: 12, color: "var(--rc-texto-secundario)" }}>
-                                No hay trabajos pendientes de pago en la factura abierta.
-                              </div>
-                            ) : (
-                              <>
-                                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                                  {lineas.map((linea) => (
-                                    <div
-                                      key={linea.id}
-                                      style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        fontSize: 12,
-                                        padding: "4px 0",
-                                      }}
-                                    >
-                                      <span>
-                                        <Link href={`/trabajos/${linea.id}?origen=factura&persona=${encodeURIComponent(rf.perfil_id)}`}>{linea.titulo}</Link> ({linea.tipo?.nombre})
-                                      </span>
-                                      <span style={{ fontWeight: "var(--rc-fw-medio)" }}>
-                                        $ {(linea.precio_congelado || 0).toLocaleString("es-CO")}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-
-                                {rf.factura_abierta && (
-                                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-                                    <Boton
-                                      variante="primario"
-                                      onClick={() =>
-                                        setFacturaAPagar({
-                                          id: rf.factura_abierta!.id,
-                                          total: rf.total_pendiente,
-                                          persona: rf.perfil.nombre,
-                                        })
-                                      }
-                                    >
-                                      Marcar factura pagada ($ {rf.total_pendiente.toLocaleString("es-CO")})
-                                    </Boton>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* ========================================================= */}
-          {/* PESTAÑA F5: PIEZAS                                        */}
-          {/* ========================================================= */}
-
-          {/* ========================================================= */}
-          {/* PESTAÑA F5: CORTES DE PAGO                                */}
-          {/* ========================================================= */}
 
           {/* ========================================================= */}
           {/* PESTAÑA F5: EQUIPO (barra derecha)                        */}
@@ -1453,37 +1310,6 @@ function GestionAdmin() {
         </Modal>
       )}
 
-      {/* Modal Pagar Factura */}
-      {facturaAPagar && (
-        <Modal
-          abierto={true}
-          titulo="Confirmar pago de factura"
-          descripcion={`¿Marcar como pagada la factura de ${facturaAPagar.persona} por $ ${facturaAPagar.total.toLocaleString("es-CO")}?`}
-          onCerrar={() => setFacturaAPagar(null)}
-          accionPrimaria={
-            <Boton
-              variante="primario"
-              cargando={pagandoFactura}
-              onClick={handlePagarFacturaConfirm}
-            >
-              Confirmar pago
-            </Boton>
-          }
-          accionSecundaria={
-            <Boton
-              variante="secundario"
-              onClick={() => setFacturaAPagar(null)}
-              disabled={pagandoFactura}
-            >
-              Cancelar
-            </Boton>
-          }
-        >
-          <p style={{ fontSize: 13, color: "var(--rc-texto-secundario)", marginTop: 8 }}>
-            La próxima tarea aceptada abrirá otra factura.
-          </p>
-        </Modal>
-      )}
     </div>
   );
 }

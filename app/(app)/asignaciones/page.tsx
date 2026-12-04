@@ -136,7 +136,7 @@ export default function AsignacionesPage() {
   return (
     <div className={styles.pagina}>
       <CabeceraPagina
-        titulo="Trabajos"
+        titulo="Todos los trabajos"
         detalle={
           <>
             {cargando ? "Cargando…" : `${visibles.length} ${visibles.length === 1 ? "trabajo" : "trabajos"}`}

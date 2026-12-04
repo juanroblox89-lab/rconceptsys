@@ -428,6 +428,7 @@ export interface FacturaMiaRespuesta {
   total_pendiente: number;
   pagadas: Factura[];
   total_pagado: number;
+  total_pagado_mes?: number;
 }
 
 export interface ResumenFacturasPersona {

@@ -45,9 +45,9 @@ const navItems: NavItemDef[] = [
   { id: "chat", title: "Chat del equipo", href: "/", icon: MessagesSquare },
   { id: "ria", title: "RIA", href: "/ria", icon: Sparkles },
   { id: "tareas", title: "Tareas", href: "/tareas", icon: CheckSquare },
-  { id: "factura", title: "Mi factura", href: "/factura", icon: Receipt, workerOnly: true },
+  { id: "factura", title: "Pagos", href: "/factura", icon: Receipt, workerOnly: true },
   { id: "equipo", title: "Equipo", href: "/equipo", icon: Users },
-  { id: "asignaciones", title: "Trabajos", href: "/asignaciones", icon: Briefcase, adminOnly: true },
+  { id: "asignaciones", title: "Todos los trabajos", href: "/asignaciones", icon: Briefcase, adminOnly: true },
   { id: "clientes", title: "Clientes", href: "/clientes", icon: Contact },
   { id: "admin", title: "Gestión", href: "/admin", icon: Shield, adminOnly: true },
 ];
@@ -57,12 +57,16 @@ export function esCamarografo(perfil: Perfil | null | undefined) {
 }
 
 export function itemsNavegacion(perfil: Perfil | null | undefined) {
-  if (!esCamarografo(perfil)) return navItems.filter(item => rutaVisible(item, perfil));
+  if (!esCamarografo(perfil)) {
+    return navItems.filter(item => rutaVisible(item, perfil)).map(item =>
+      perfil?.es_admin && item.id === "tareas" ? { ...item, title: "Revisar entregas" } : item
+    );
+  }
   return [
     { ...navItems[2], title: "Mis tareas" },
     { ...navItems[0], title: "Chat" },
     navItems[1],
-    { ...navItems[3], title: "Pagos" },
+    navItems[3],
     { id: "perfil", title: "Perfil", href: "/perfil", icon: User },
     { id: "configuracion", title: "Configuración", href: "/configuracion", icon: Settings },
   ];
