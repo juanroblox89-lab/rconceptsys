@@ -1651,6 +1651,7 @@ func (s *SupabaseStore) ListarFacturasPerfil(ctx context.Context, perfilID strin
 	for i := range rows {
 		creadaEn, _ := time.Parse(time.RFC3339, rows[i].CreadaEn)
 		f := &store.Factura{
+			Lineas:    rows[i].LineasArchivadas,
 			ID:        rows[i].ID,
 			PerfilID:  rows[i].PerfilID,
 			Estado:    store.EstadoFactura(rows[i].Estado),
@@ -1659,7 +1660,9 @@ func (s *SupabaseStore) ListarFacturasPerfil(ctx context.Context, perfilID strin
 			PagadaPor: rows[i].PagadaPor,
 			Perfil:    convertirPerfil(rows[i].Perfil, nil),
 		}
-		_ = s.cargarLineasFactura(ctx, f)
+		if err := s.cargarLineasFactura(ctx, f); err != nil {
+			return nil, err
+		}
 		res[i] = f
 	}
 	return res, nil

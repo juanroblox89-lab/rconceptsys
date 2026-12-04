@@ -1329,12 +1329,26 @@ func (a *API) handleGetFacturaMia(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respuesta := map[string]any{
-		"abierta":         abierta,
-		"total_pendiente": totalPendiente,
-		"pagadas":         pagadas,
-		"total_pagado":    totalPagado,
+		"abierta":          abierta,
+		"total_pendiente":  totalPendiente,
+		"pagadas":          pagadas,
+		"total_pagado":     totalPagado,
+		"total_pagado_mes": totalFacturasPagadasEnMes(pagadas, time.Now()),
 	}
 	ResponderJSON(w, http.StatusOK, respuesta)
+}
+
+func totalFacturasPagadasEnMes(pagadas []*store.Factura, ahora time.Time) int64 {
+	anio, mes, _ := ahora.In(store.LocBogota).Date()
+	inicio := time.Date(anio, mes, 1, 0, 0, 0, 0, store.LocBogota)
+	fin := inicio.AddDate(0, 1, 0)
+	var total int64
+	for _, factura := range pagadas {
+		if fecha := factura.PagadaEn; fecha != nil && !fecha.Before(inicio) && fecha.Before(fin) {
+			total += factura.Total
+		}
+	}
+	return total
 }
 
 // ==========================================
