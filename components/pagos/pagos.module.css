@@ -1,7 +1,8 @@
 .panel {
   min-width: 0;
   background: var(--rc-superficie);
-  border: 1px solid var(--rc-gris-100);
+  border: 0;
+  box-shadow: var(--rc-elev-relieve-md);
   border-radius: var(--rc-radio-lg);
   padding: var(--rc-esp-14);
   display: grid;
@@ -40,7 +41,8 @@
 }
 
 .persona, .pago {
-  border: 1px solid var(--rc-gris-100);
+  border: 0;
+  box-shadow: var(--rc-elev-relieve-sm);
   border-radius: var(--rc-radio-md);
   background: var(--rc-superficie);
   min-width: 0;
@@ -91,8 +93,11 @@
 }
 
 .detallePersona, .detallePago {
-  border-top: 1px solid var(--rc-gris-100);
+  border-top: 0;
+  margin: 0 var(--rc-esp-8) var(--rc-esp-8);
   padding: var(--rc-esp-12) var(--rc-esp-10);
+  border-radius: var(--rc-radio-md);
+  box-shadow: var(--rc-elev-hundido-sm);
 }
 
 .detallePersona {
