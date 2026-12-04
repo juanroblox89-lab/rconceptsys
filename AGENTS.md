@@ -38,3 +38,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `npm run mapa` debe pasar sin errores
 - `npm run lint` y `npm run typecheck` limpios
 - Si se levanta servidor de verificación: **máximo 1** a la vez
+
+## Estilo de interfaz (neumorfismo de RConcept)
+
+- **Campo dentro de otro campo = gris hundido.** Todo bloque anidado dentro de una tarjeta o panel (guion, archivo, detalle de una factura, medios) lleva `background: var(--rc-superficie-hundida)` y `box-shadow: var(--rc-elev-hundido-sm)`. Los botones y las tarjetas pequeñas que van dentro de ese gris conservan el relieve claro (`--rc-elev-relieve-sm`).
+- Paneles y tarjetas de primer nivel: `--rc-superficie` con relieve (`--rc-elev-relieve-md` o `-sm`), sin borde plano.
+- Antes de dar por hecha una pantalla nueva, comprueba claro y oscuro a 375 y 1280 px y que ningún bloque quedó plano.

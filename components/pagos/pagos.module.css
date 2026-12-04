@@ -97,6 +97,7 @@
   margin: 0 var(--rc-esp-8) var(--rc-esp-8);
   padding: var(--rc-esp-12) var(--rc-esp-10);
   border-radius: var(--rc-radio-md);
+  background: var(--rc-superficie-hundida);
   box-shadow: var(--rc-elev-hundido-sm);
 }
 
