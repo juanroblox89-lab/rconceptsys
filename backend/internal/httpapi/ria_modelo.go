@@ -161,12 +161,16 @@ func unirClavesNVIDIA(lista, singular string) []string {
 }
 
 func modeloRIADesdeEntorno() riaModelo {
+	principal := strings.TrimSpace(os.Getenv("RIA_MODELO_PRINCIPAL"))
+	if principal == "" {
+		principal = modeloRIAPrincipal
+	}
 	respaldo := strings.TrimSpace(os.Getenv("RIA_MODELO_RESPALDO"))
 	if respaldo == "" {
 		respaldo = modeloRIARespaldo
 	}
 	return riaModelo{
-		principal:    riaProveedor{base: strings.TrimSpace(os.Getenv("NINEROUTER_BASE_URL")), clave: strings.TrimSpace(os.Getenv("NINEROUTER_API_KEY")), modelo: modeloRIAPrincipal, espera: 25 * time.Second}, // Particle 1 por 9router, esfuerzo bajo (decisión de Juan, 29 nov). Solo el chat de RIA; audio sigue igual.
+		principal:    riaProveedor{base: strings.TrimSpace(os.Getenv("NINEROUTER_BASE_URL")), clave: strings.TrimSpace(os.Getenv("NINEROUTER_API_KEY")), modelo: principal, espera: 25 * time.Second},
 		respaldo:     riaProveedor{base: baseNVIDIA, modelo: respaldo, nvidia: true, espera: 12 * time.Second},
 		clavesNVIDIA: unirClavesNVIDIA(os.Getenv("NVIDIA_API_KEYS"), os.Getenv("NVIDIA_API_KEY")),
 		cliente:      &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},

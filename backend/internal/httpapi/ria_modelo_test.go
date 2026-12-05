@@ -11,6 +11,18 @@ import (
 	"time"
 )
 
+func TestRIAModeloPrincipalDesdeEntorno(t *testing.T) {
+	t.Setenv("RIA_MODELO_PRINCIPAL", " ")
+	if got := modeloRIADesdeEntorno().principal.modelo; got != modeloRIAPrincipal {
+		t.Fatalf("modelo por defecto = %q, esperado %q", got, modeloRIAPrincipal)
+	}
+
+	t.Setenv("RIA_MODELO_PRINCIPAL", " claude-ernie ")
+	if got := modeloRIADesdeEntorno().principal.modelo; got != "claude-ernie" {
+		t.Fatalf("modelo configurado = %q, esperado claude-ernie", got)
+	}
+}
+
 func TestRIARespaldoDirecto(t *testing.T) {
 	for _, caso := range []string{"timeout", "503", "530"} {
 		t.Run(caso, func(t *testing.T) {
