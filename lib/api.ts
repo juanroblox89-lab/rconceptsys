@@ -549,6 +549,8 @@ export const api = {
   adminGetFactura: (id: number) => fetchApi<Factura>(`/api/admin/facturas/${id}`, { cache: 'no-store' }),
   adminPagarFactura: (id: number) =>
     fetchApi<Factura>(`/api/admin/facturas/${id}/pagar`, { method: 'POST' }),
+  adminQuitarLineaFactura: (facturaId: number, lineaId: number) =>
+    fetchApi<Factura>(`/api/admin/facturas/${facturaId}/lineas/${lineaId}`, { method: 'DELETE' }),
 
   adminGetEstadisticas: (filtros?: {
     desde?: string;

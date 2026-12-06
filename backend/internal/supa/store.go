@@ -1773,6 +1773,30 @@ func (s *SupabaseStore) MarcarFacturaPagada(ctx context.Context, id int64, admin
 	return res, nil
 }
 
+func (s *SupabaseStore) QuitarLineaFactura(ctx context.Context, facturaID int64, lineaID int64, adminID string) (*store.Factura, error) {
+	var ok bool
+	err := s.client.RPC(ctx, "rc_quitar_linea_factura", map[string]any{
+		"p_factura": facturaID,
+		"p_linea":   lineaID,
+		"p_admin":   adminID,
+	}, &ok)
+	if err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			switch {
+			case strings.Contains(e.Body, "no_autorizado"):
+				return nil, store.ErrForbidden
+			case strings.Contains(e.Body, "factura_no_encontrada"), strings.Contains(e.Body, "linea_no_encontrada"):
+				return nil, store.ErrNotFound
+			case strings.Contains(e.Body, "factura_no_abierta"):
+				return nil, fmt.Errorf("%w: solo se pueden quitar trabajos de una factura abierta", store.ErrValidation)
+			}
+		}
+		return nil, err
+	}
+	return s.ObtenerFacturaPorID(ctx, facturaID)
+}
+
 // ==========================================
 // F3: Implementación Clientes (Supabase)
 // ==========================================

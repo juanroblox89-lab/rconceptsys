@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { api } from "@/lib/api";
-import type { Factura, ResumenFacturasPersona } from "@/lib/types";
+import type { Factura, ResumenFacturasPersona, Tarea } from "@/lib/types";
 import { LineasFactura, montoFactura, ordenarPagos, PagoRegistrado, periodoFactura } from "@/components/pagos/DetalleFactura";
 import { useAviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/Boton";
@@ -15,6 +15,12 @@ interface ConfirmacionPago {
   factura: Factura;
   persona: string;
   periodo: string;
+}
+
+interface ConfirmacionQuitarLinea {
+  factura: Factura;
+  linea: Tarea;
+  persona: string;
 }
 
 function mismaFactura(confirmada: Factura, actual: Factura) {
@@ -32,6 +38,8 @@ export function AdminFacturas({ personaInicial }: { personaInicial: string | nul
   const [personaExpandida, setPersonaExpandida] = useState(personaInicial);
   const [confirmacion, setConfirmacion] = useState<ConfirmacionPago | null>(null);
   const [pagando, setPagando] = useState(false);
+  const [lineaPorQuitar, setLineaPorQuitar] = useState<ConfirmacionQuitarLinea | null>(null);
+  const [quitando, setQuitando] = useState(false);
   const enCurso = useRef(false);
   const encabezado = useRef<HTMLHeadingElement>(null);
   const { mostrarAviso } = useAviso();
@@ -56,6 +64,44 @@ export function AdminFacturas({ personaInicial }: { personaInicial: string | nul
 
   function cerrarConfirmacion() {
     if (!enCurso.current) setConfirmacion(null);
+  }
+
+  function cerrarQuitarLinea() {
+    if (!enCurso.current) setLineaPorQuitar(null);
+  }
+
+  async function confirmarQuitarLinea() {
+    if (!lineaPorQuitar || enCurso.current) return;
+    const { factura, linea, persona } = lineaPorQuitar;
+    enCurso.current = true;
+    setQuitando(true);
+    try {
+      const actualizada = await api.adminQuitarLineaFactura(factura.id, linea.id);
+      setFacturas((lista) => lista.map((resumen) => resumen.factura_abierta?.id === actualizada.id
+        ? {
+            ...resumen,
+            factura_abierta: actualizada,
+            total_pendiente: actualizada.total,
+          }
+        : resumen));
+      mostrarAviso({
+        tipo: "exito",
+        titulo: "Trabajo quitado de la factura",
+        texto: `${persona} · ${montoFactura(actualizada.total)} por pagar`,
+      });
+    } catch {
+      mostrarAviso({
+        tipo: "error",
+        titulo: "No pudimos quitar el trabajo de la factura",
+        texto: "Revisa el estado actualizado de la factura e inténtalo de nuevo.",
+      });
+      recargar();
+    } finally {
+      enCurso.current = false;
+      setQuitando(false);
+      setLineaPorQuitar(null);
+      requestAnimationFrame(() => encabezado.current?.focus({ preventScroll: true }));
+    }
   }
 
   async function confirmarPago() {
@@ -147,7 +193,12 @@ export function AdminFacturas({ personaInicial }: { personaInicial: string | nul
                         <h3 className={styles.subtitulo}>Trabajos por pagar</h3>
                         {abierta && lineas.length ? (
                           <>
-                            <LineasFactura lineas={lineas} persona={resumen.perfil_id} />
+                            <LineasFactura
+                              lineas={lineas}
+                              persona={resumen.perfil_id}
+                              onQuitarLinea={(linea) => setLineaPorQuitar({ factura: abierta, linea, persona: nombre })}
+                              quitandoLineaId={quitando ? lineaPorQuitar?.linea.id ?? null : null}
+                            />
                             <div className={styles.acciones}>
                               <Boton onClick={() => setConfirmacion({ factura: abierta, persona: nombre, periodo: periodoFactura(abierta) })}>
                                 Marcar como pagada
@@ -185,6 +236,37 @@ export function AdminFacturas({ personaInicial }: { personaInicial: string | nul
             <div><dt>Periodo</dt><dd>{confirmacion.periodo}</dd></div>
           </dl>
           {pagando && <p role="status" className={styles.secundario}>Guardando el registro de pago…</p>}
+        </Modal>
+      )}
+      {lineaPorQuitar && (
+        <Modal
+          titulo="Quitar trabajo de la factura"
+          descripcion={
+            lineaPorQuitar.linea.asignado_a
+              ? "Este trabajo dejará de sumarse al total por pagar de esta persona. El trabajo no se borrará del sistema."
+              : "Esta línea dejará de sumarse al total por pagar de esta persona."
+          }
+          onCerrar={quitando ? undefined : cerrarQuitarLinea}
+          accionPrimaria={
+            <Boton variante="peligro" onClick={confirmarQuitarLinea} cargando={quitando} textoCargando="Quitando…">
+              Quitar de la factura
+            </Boton>
+          }
+          accionSecundaria={<Boton variante="secundario" onClick={cerrarQuitarLinea} disabled={quitando}>Cancelar</Boton>}
+        >
+          <dl className={styles.confirmacion}>
+            <div><dt>Persona</dt><dd>{lineaPorQuitar.persona}</dd></div>
+            <div><dt>Trabajo</dt><dd>{lineaPorQuitar.linea.titulo}</dd></div>
+            <div>
+              <dt>Monto</dt>
+              <dd>
+                {lineaPorQuitar.linea.precio_congelado == null
+                  ? "Sin monto"
+                  : `${montoFactura(lineaPorQuitar.linea.precio_congelado)} COP`}
+              </dd>
+            </div>
+          </dl>
+          {quitando && <p role="status" className={styles.secundario}>Actualizando la factura…</p>}
         </Modal>
       )}
     </section>

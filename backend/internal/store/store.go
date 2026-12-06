@@ -533,6 +533,7 @@ type Store interface {
 	ObtenerFacturaPorID(ctx context.Context, id int64) (*Factura, error)
 	ListarResumenFacturasAdmin(ctx context.Context) ([]*ResumenFacturasPersona, error)
 	MarcarFacturaPagada(ctx context.Context, id int64, adminID string) (*Factura, error)
+	QuitarLineaFactura(ctx context.Context, facturaID int64, lineaID int64, adminID string) (*Factura, error)
 
 	// F3: Estadísticas
 	ObtenerEstadisticasYo(ctx context.Context, perfilID string, filtro FiltroEstadisticasYo) (*EstadisticasYoResponse, error)

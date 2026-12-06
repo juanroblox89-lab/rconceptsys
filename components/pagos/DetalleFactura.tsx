@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import type { Factura, Tarea } from "@/lib/types";
 import styles from "./pagos.module.css";
@@ -49,7 +49,17 @@ export function agruparPagosPorMes(facturas: Factura[]) {
   return meses;
 }
 
-export function LineasFactura({ lineas, persona }: { lineas: Tarea[]; persona?: string }) {
+export function LineasFactura({
+  lineas,
+  persona,
+  onQuitarLinea,
+  quitandoLineaId,
+}: {
+  lineas: Tarea[];
+  persona?: string;
+  onQuitarLinea?: (linea: Tarea) => void;
+  quitandoLineaId?: number | null;
+}) {
   const buscarPersona = persona ? `&persona=${encodeURIComponent(persona)}` : "";
   return (
     <ul className={styles.lineas}>
@@ -61,7 +71,7 @@ export function LineasFactura({ lineas, persona }: { lineas: Tarea[]; persona?: 
           ? `${linea.cantidad_aceptada} min × ${montoFactura(linea.precio_unitario_congelado)}`
           : null;
         return (
-          <li key={linea.id} className={styles.linea}>
+          <li key={linea.id} className={onQuitarLinea ? `${styles.linea} ${styles.lineaConAccion}` : styles.linea}>
             <div className={styles.datos}>
               {linea.asignado_a ? (
                 <Link className={styles.enlace} href={`/trabajos/${linea.id}?origen=factura${buscarPersona}`}>{linea.titulo}</Link>
@@ -74,6 +84,18 @@ export function LineasFactura({ lineas, persona }: { lineas: Tarea[]; persona?: 
               <strong>{precio}</strong>
               {minutos && <span className={styles.secundario}>{minutos}</span>}
             </div>
+            {onQuitarLinea && (
+              <button
+                type="button"
+                className={styles.quitarLinea}
+                aria-label={`Quitar "${linea.titulo}" de la factura`}
+                title="Quitar de la factura"
+                disabled={quitandoLineaId === linea.id}
+                onClick={() => onQuitarLinea(linea)}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
           </li>
         );
       })}

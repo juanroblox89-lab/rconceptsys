@@ -2000,6 +2000,38 @@ func (m *MemoryStore) MarcarFacturaPagada(ctx context.Context, id int64, adminID
 	return m.hidratarFacturaLocked(f), nil
 }
 
+func (m *MemoryStore) QuitarLineaFactura(ctx context.Context, facturaID int64, lineaID int64, adminID string) (*Factura, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	admin, ok := m.perfiles[adminID]
+	if !ok || !admin.EsAdmin || admin.Estado != EstadoAprobado {
+		return nil, ErrForbidden
+	}
+
+	f, ok := m.facturas[facturaID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if f.Estado != EstadoFacturaAbierta {
+		return nil, fmt.Errorf("%w: solo se pueden quitar trabajos de una factura abierta", ErrValidation)
+	}
+
+	if t, ok := m.tareas[lineaID]; ok && t.FacturaID != nil && *t.FacturaID == facturaID && t.Estado == EstadoTareaAceptada {
+		t.FacturaID = nil
+		return m.hidratarFacturaLocked(f), nil
+	}
+
+	for i, linea := range f.Lineas {
+		if linea != nil && linea.ID == lineaID {
+			f.Lineas = append(f.Lineas[:i], f.Lineas[i+1:]...)
+			return m.hidratarFacturaLocked(f), nil
+		}
+	}
+
+	return nil, ErrNotFound
+}
+
 // ==========================================
 // F3: Implementación Estadísticas
 // ==========================================

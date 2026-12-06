@@ -122,6 +122,43 @@
   font-size: var(--rc-fs-cuerpo);
 }
 
+.lineaConAccion {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+}
+
+.quitarLinea {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rc-radio-sm);
+  background: transparent;
+  color: var(--rc-texto-secundario);
+  cursor: pointer;
+  transition: background-color 140ms var(--rc-curva), color 140ms var(--rc-curva);
+}
+
+@media (hover: hover) {
+  .quitarLinea:hover:not(:disabled) {
+    background: var(--rc-rojo-suave);
+    color: var(--rc-rojo);
+  }
+}
+
+.quitarLinea:focus-visible {
+  outline: 2px solid var(--rc-azul-texto);
+  outline-offset: 2px;
+}
+
+.quitarLinea:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .linea + .linea {
   border-top: 1px solid var(--rc-gris-100);
 }
@@ -178,7 +215,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .resumen, .flecha {
+  .resumen, .flecha, .quitarLinea {
     transition: none;
   }
 }

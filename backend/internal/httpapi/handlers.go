@@ -132,6 +132,7 @@ func (a *API) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/facturas", a.MiddlewareAuth(a.handleAdminGetFacturas, true, true))
 	mux.HandleFunc("GET /api/admin/facturas/{id}", a.MiddlewareAuth(a.handleAdminGetFacturaDetalle, true, true))
 	mux.HandleFunc("POST /api/admin/facturas/{id}/pagar", a.MiddlewareAuth(a.handleAdminPostFacturaPagar, true, true))
+	mux.HandleFunc("DELETE /api/admin/facturas/{id}/lineas/{lineaId}", a.MiddlewareAuth(a.handleAdminDeleteFacturaLinea, true, true))
 
 	// F5: barra derecha "Equipo" y su edición en Gestión
 	mux.HandleFunc("GET /api/equipo/resumen", a.MiddlewareAuth(a.handleGetEquipoResumen, true, false))
@@ -2040,6 +2041,43 @@ func (a *API) handleAdminPostFacturaPagar(w http.ResponseWriter, r *http.Request
 	}
 
 	ResponderJSON(w, http.StatusOK, pagada)
+}
+
+// DELETE /api/admin/facturas/{id}/lineas/{lineaId}
+func (a *API) handleAdminDeleteFacturaLinea(w http.ResponseWriter, r *http.Request) {
+	admin := UsuarioDesdeContexto(r.Context())
+	if admin == nil {
+		ResponderError(w, http.StatusUnauthorized, "no_autenticado", "No se encontró el perfil administrador.")
+		return
+	}
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ResponderError(w, http.StatusBadRequest, "id_invalido", "ID de factura inválido.")
+		return
+	}
+	lineaID, err := strconv.ParseInt(r.PathValue("lineaId"), 10, 64)
+	if err != nil || lineaID <= 0 {
+		ResponderError(w, http.StatusBadRequest, "linea_invalida", "ID de trabajo inválido.")
+		return
+	}
+
+	factura, err := a.Store.QuitarLineaFactura(r.Context(), id, lineaID, admin.ID)
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrForbidden):
+			ResponderError(w, http.StatusForbidden, "no_autorizado", "Solo un administrador puede modificar la factura.")
+		case errors.Is(err, store.ErrNotFound):
+			ResponderError(w, http.StatusNotFound, "linea_no_encontrada", "No se encontró ese trabajo en la factura.")
+		case errors.Is(err, store.ErrValidation):
+			ResponderError(w, http.StatusBadRequest, "factura_no_abierta", "Solo se pueden quitar trabajos de una factura abierta.")
+		default:
+			ResponderError(w, http.StatusInternalServerError, "error_quitar_linea_factura", "No se pudo quitar el trabajo de la factura.")
+		}
+		return
+	}
+
+	ResponderJSON(w, http.StatusOK, factura)
 }
 
 // ==========================================
