@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, fetchApi } from "@/lib/api";
-import { avatarCliente, opcionCliente } from "@/lib/avatar-identidad";
-import { Avatar } from "@/components/ui/Avatar";
+import { opcionCliente } from "@/lib/avatar-identidad";
 import type { Cliente, Tarea } from "@/lib/types";
 import { Boton } from "@/components/ui/Boton";
 import { Campo } from "@/components/ui/Campo";

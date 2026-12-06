@@ -138,6 +138,40 @@
 
 .pantalla { min-height: 100%; height: 100%; }
 
+.accesosMoviles {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .accesosMoviles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: none;
+    gap: var(--rc-esp-4);
+    background: var(--rc-superficie);
+    border-top: 1px solid var(--rc-gris-100);
+    padding: var(--rc-esp-4) max(12px, env(safe-area-inset-right, 0px))
+      calc(var(--rc-esp-4) + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .accesosMoviles a {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-height: 44px;
+    border-radius: var(--rc-radio-sm);
+    font-size: var(--rc-fs-etiqueta);
+    color: var(--rc-texto-secundario);
+  }
+
+  .accesosMoviles a[aria-current="page"] {
+    background: var(--rc-superficie-clara);
+    color: var(--rc-texto);
+    font-weight: var(--rc-fw-semibold);
+  }
+}
+
 /* Desktop: barra lateral */
 .sidebarWrap {
   display: contents;

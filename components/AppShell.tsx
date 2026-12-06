@@ -19,6 +19,12 @@ const PerfilActual = createContext<Perfil | null | undefined>(undefined);
 export const usePerfilActual = () => useContext(PerfilActual);
 
 const STORAGE_KEY = "rc-sidebar";
+const ACCESOS_EDITOR = [
+  { href: "/tareas", titulo: "Tareas" },
+  { href: "/", titulo: "Chat" },
+  { href: "/ria", titulo: "RIA" },
+  { href: "/factura", titulo: "Pagos" },
+];
 
 // Layout copiado de Globe: sidebar fija en desktop (se puede ocultar y queda un
 // riel), drawer en móvil con pastilla flotante. El primer render es idéntico al
@@ -30,6 +36,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [yo, setYo] = useState<Perfil | null>();
   const [badgeTareas, setBadgeTareas] = useState(0);
   const pathname = usePathname();
+  const accesos = itemsNavegacion(yo);
+  const accesosEditor = yo?.estado === "aprobado" && !yo.es_admin && yo.roles?.some((rol) => rol.clave === "editor")
+    ? ACCESOS_EDITOR.flatMap(({ href, titulo }) =>
+      accesos.filter((item) => item.href === href).map((item) => ({ ...item, titulo }))
+    )
+    : [];
 
   useEffect(() => {
     let montado = true;
@@ -147,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Riel flotante (solo desktop con la sidebar colapsada). */}
       <nav className={`${styles.rail} ${collapsed ? styles.railVisible : ""}`} data-rc-chrome="rail" aria-label="Accesos">
         <div className={styles.railGroup}>
-          {itemsNavegacion(yo)
+          {accesos
             .map(({ id, title, href, icon: Icon }) => {
               const active =
                 href === "/"
@@ -235,6 +247,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className={`${styles.main} ${collapsed ? styles.mainWithRail : ""}`}>
           <div key={pathname} data-rc-entrada className={styles.pantalla}>{children}</div>
         </main>
+        {accesosEditor.length > 0 && (
+          <nav className={styles.accesosMoviles} aria-label="Accesos rápidos" inert={mobileOpen}>
+            {accesosEditor.map(({ href, titulo, icon: Icon }) => {
+              const activo = pathname === href;
+              return (
+                <Link key={href} href={href} aria-current={activo ? "page" : undefined}>
+                  <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                  {titulo}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </div>
       </CambiosSinGuardarProvider>

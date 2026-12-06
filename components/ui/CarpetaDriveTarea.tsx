@@ -25,7 +25,13 @@ export function CarpetaDriveTarea({ tarea, onActualizada }: CarpetaDriveTareaPro
   const vigenteRef = useRef(true);
   useEffect(() => {
     vigenteRef.current = true;
-    return () => { vigenteRef.current = false; dialogoRef.current?.setVisible(false); dialogoRef.current?.dispose?.(); };
+    return () => {
+      vigenteRef.current = false;
+      const dialogo = dialogoRef.current;
+      dialogoRef.current = null;
+      dialogo?.setVisible(false);
+      dialogo?.dispose?.();
+    };
   }, []);
   function fallo(msg: string) {
     if (!vigenteRef.current) return;

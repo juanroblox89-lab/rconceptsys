@@ -1,5 +1,5 @@
 {
-  "generado_en": "2026-11-30T17:34:18.026Z",
+  "generado_en": "2026-12-06T03:18:38.480Z",
   "version": "1.0",
   "modulos": [
     {
@@ -1620,6 +1620,7 @@
     "RC_TEST_PDF_REAL",
     "RC_TEST_WEBM_REAL",
     "REINICIO_STORAGE_CONFIRMAR_HOST",
+    "RIA_MODELO_PRINCIPAL",
     "RIA_MODELO_RESPALDO",
     "SUPABASE_ANON_KEY",
     "SUPABASE_DB_URL",
@@ -2767,7 +2768,7 @@
         {
           "orden": 2,
           "archivo_funcion": "app/(app)/factura/page.tsx:MiFacturaPage",
-          "descripcion": "Mantiene factura abierta e historial de facturas pagadas, sin panel de cortes."
+          "descripcion": "Muestra saldo por cobrar, trabajos enlazados, cobros del mes en Bogotá e historial mensual, sin panel de cortes."
         },
         {
           "orden": 3,
@@ -2778,6 +2779,38 @@
           "orden": 4,
           "archivo_funcion": "components/CampanaNotificaciones.tsx:CampanaNotificaciones",
           "descripcion": "Filtra los avisos antiguos de cortes en la bandeja."
+        }
+      ]
+    },
+    {
+      "id": "pagos-trabajadores",
+      "nombre": "Consulta y registro de pagos de trabajadores",
+      "descripcion": "Pagos y Gestión → Facturas usan los montos congelados calculados por el servidor y conservan las líneas contables históricas.",
+      "pasos": [
+        {
+          "orden": 1,
+          "archivo_funcion": "components/AppShell.tsx:AppShell",
+          "descripcion": "El editor aprobado tiene accesos móviles a Tareas, Chat, RIA y Pagos."
+        },
+        {
+          "orden": 2,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:handleGetFacturaMia",
+          "descripcion": "GET /api/facturas/mia añade el total pagado durante el mes en Bogotá y conserva el total histórico."
+        },
+        {
+          "orden": 3,
+          "archivo_funcion": "backend/internal/supa/store.go:ListarFacturasPerfil",
+          "descripcion": "La consulta incluye las líneas contables conservadas de trabajos eliminados y devuelve un error si no puede cargar el detalle."
+        },
+        {
+          "orden": 4,
+          "archivo_funcion": "components/admin/AdminFacturas.tsx:AdminFacturas",
+          "descripcion": "Solicita el resumen al abrir Facturas. Desglosa pendientes e historial por persona, confirma monto y periodo, y consulta de nuevo la factura antes de enviar solo su ID."
+        },
+        {
+          "orden": 5,
+          "archivo_funcion": "backend/internal/httpapi/handlers.go:handleAdminPostFacturaPagar",
+          "descripcion": "Registra el pago con el mecanismo vigente y devuelve la factura pagada con fecha."
         }
       ]
     },
@@ -3366,5 +3399,5 @@
       "docs/ria/configuracion-nvidia.md"
     ]
   },
-  "commit_hash": "2eaa4ef23c058f29e3e5aa994eedb69694444dd7"
+  "commit_hash": "0a49bf6dade871e15387d82a24e2f662ea07f4a4"
 }
